@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+tmp/
+output/
+.env*
+!.env.example
+*.tsbuildinfo
+supabase/.temp/
+supabase/.branches/
+playwright-report/
+test-results/

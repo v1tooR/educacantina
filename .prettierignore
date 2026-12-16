@@ -1,0 +1,8 @@
+node_modules
+dist
+tmp
+output
+package-lock.json
+supabase/migrations
+public/.htaccess
+public/_headers

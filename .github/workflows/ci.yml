@@ -1,0 +1,21 @@
+name: Verificações da fundação
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npx --yes deno@2.9.9 check supabase/functions/asaas-webhook/index.ts
+      - run: npx playwright-core install --with-deps chromium
+      - run: npm run test:ui

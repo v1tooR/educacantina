@@ -1,0 +1,127 @@
+import type { CantinaState } from '../domain/model.ts'
+import { schoolDate } from '../domain/rules.ts'
+
+export function createDemo(now = new Date()): CantinaState {
+  const tomorrow = new Date(now.getTime() + 86_400_000)
+  const date = schoolDate(tomorrow)
+  return {
+    students: [
+      {
+        id: 'theo',
+        name: 'Théo Oliveira',
+        className: 'Maternal II',
+        registration: 'DEMO-001',
+        balanceCents: 8000,
+        dailyLimitCents: 2500,
+        blockedProductIds: ['soda'],
+      },
+      {
+        id: 'alice',
+        name: 'Alice Oliveira',
+        className: '1º ano A',
+        registration: 'DEMO-002',
+        balanceCents: 1200,
+        dailyLimitCents: 2000,
+        blockedProductIds: [],
+      },
+    ],
+    products: [
+      {
+        id: 'bread',
+        name: 'Pão de queijo',
+        description: 'Assado na hora, do jeitinho que eles gostam.',
+        category: 'Salgados',
+        priceCents: 500,
+        stock: 42,
+        active: true,
+        illustration: 'bread',
+        allergens: 'Contém leite e ovos.',
+      },
+      {
+        id: 'juice',
+        name: 'Suco de laranja',
+        description: 'Natural, preparado aqui na cantina. 250 ml.',
+        category: 'Bebidas',
+        priceCents: 600,
+        stock: 35,
+        active: true,
+        illustration: 'juice',
+        allergens: 'Consulte a equipe sobre o preparo.',
+      },
+      {
+        id: 'sandwich',
+        name: 'Sanduíche natural',
+        description: 'Pão macio, frango e cenoura fresquinha.',
+        category: 'Salgados',
+        priceCents: 900,
+        stock: 18,
+        active: true,
+        illustration: 'sandwich',
+        allergens: 'Contém trigo, leite e ovos.',
+      },
+      {
+        id: 'cake',
+        name: 'Bolo de cenoura',
+        description: 'Uma fatia de carinho, com cobertura de cacau.',
+        category: 'Doces',
+        priceCents: 700,
+        stock: 24,
+        active: true,
+        illustration: 'cake',
+        allergens: 'Contém trigo, leite e ovos.',
+      },
+      {
+        id: 'fruit',
+        name: 'Salada de frutas',
+        description: 'Frutas da estação, cortadinhas para o lanche.',
+        category: 'Frutas',
+        priceCents: 650,
+        stock: 16,
+        active: true,
+        illustration: 'fruit',
+        allergens: 'Consulte a composição do dia.',
+      },
+      {
+        id: 'soda',
+        name: 'Refrigerante',
+        description: 'Lata de 220 ml. Verifique as permissões da família.',
+        category: 'Bebidas',
+        priceCents: 500,
+        stock: 15,
+        active: true,
+        illustration: 'soda',
+        allergens: 'Consulte o rótulo na cantina.',
+      },
+    ],
+    slots: [
+      {
+        id: 'morning',
+        date,
+        label: 'Intervalo da manhã · 09h30',
+        cutoff: `${date}T08:30:00-03:00`,
+        capacity: 120,
+        reserved: 0,
+      },
+      {
+        id: 'afternoon',
+        date,
+        label: 'Intervalo da tarde · 15h',
+        cutoff: `${date}T14:00:00-03:00`,
+        capacity: 80,
+        reserved: 0,
+      },
+    ],
+    orders: [],
+    movements: [
+      {
+        id: 'demo-topup',
+        studentId: 'theo',
+        kind: 'topup',
+        amountCents: 8000,
+        label: 'Saldo de exemplo',
+        createdAt: now.toISOString(),
+        referenceId: 'demo-opening',
+      },
+    ],
+  }
+}
