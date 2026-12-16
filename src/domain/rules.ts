@@ -1,5 +1,9 @@
 import type { CantinaState, Order, OrderStatus, Role } from './model.ts'
 
+export function normalizeSearch(text: string): string {
+  return text.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR')
+}
+
 export function credit(cents: number): string {
   if (!Number.isSafeInteger(cents)) throw new Error('Valor monetário inválido.')
   return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(cents / 100)

@@ -108,8 +108,9 @@ export function WalletPanel({
       {wallet ? (
         <section className="connected-account" aria-label="Carteira do aluno">
           <div className="connected-account-balance">
-            <Wallet size={24} aria-hidden="true" />
-            <h2>Saldo disponível</h2>
+            <h2>
+              <Wallet size={18} aria-hidden="true" /> Saldo disponível
+            </h2>
             <strong>{credit(wallet.balance_cents)} cr</strong>
             <p>
               {wallet.guardian_blocked || wallet.blocked

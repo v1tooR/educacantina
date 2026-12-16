@@ -1,131 +1,173 @@
-.connected-operation {
-  min-height: 100vh;
+﻿.connected-operation {
+  min-height: 100svh;
+  --operation-nav-space: 0px;
+}
+.connected-operation.has-operation-nav {
+  --operation-nav-space: var(--mobile-nav-space);
 }
 
 .connected-topbar {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px;
   align-items: center;
-  padding: 14px max(20px, calc((100vw - 1160px) / 2));
+  padding: calc(6px + env(safe-area-inset-top, 0px)) var(--edge) 6px;
   border-bottom: 1px solid var(--line);
   background: white;
 }
-
 .connected-brand,
 .connected-heading,
-.connected-purchase-heading,
 .connected-section-title,
 .connected-label {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
-
 .connected-brand {
   color: var(--navy);
+  font-size: 15px;
 }
+.connected-brand .school-mark img {
+  width: 30px;
+  height: 30px;
+}
+.connected-brand > strong {
+  line-height: 1.1;
+}
+
 .connected-main {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 28px 20px 56px;
+  padding: 16px var(--edge) calc(24px + var(--operation-nav-space));
 }
-.connected-heading,
-.connected-purchase-heading {
+.connected-operation:has(.connected-checkout) .connected-main {
+  padding-bottom: calc(104px + var(--operation-nav-space));
+}
+.connected-heading {
   justify-content: space-between;
-  align-items: flex-end;
+  align-items: flex-start;
 }
 .connected-heading h1 {
-  margin-top: 4px;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
 }
 .connected-environment {
-  margin: 18px 0 22px;
+  margin: 12px 0 16px;
 }
+
 .connected-tabs {
-  margin-bottom: 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 12;
+  background: white;
+  border-top: 1px solid var(--line);
+  padding: 5px var(--edge) calc(8px + var(--safe-bottom));
+}
+.connected-tabs button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  min-width: 0;
+  border-radius: 9px;
+  padding: 4px 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.connected-tabs button.active {
+  background: var(--soft-blue);
+  color: var(--navy);
 }
 
 .connected-family-nav {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
-
-.connected-family-nav .connected-tabs {
-  margin: 0;
-  flex-wrap: wrap;
-}
-
 .connected-student-select {
   flex: 0 1 350px;
   min-width: 0;
 }
-
 .connected-student-select select {
   width: 100%;
+  min-height: 44px;
+  font-size: 16px;
 }
 
 .connected-account {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr);
   background: white;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius);
   overflow: hidden;
 }
-
 .connected-account-balance {
-  padding: 22px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 10px;
+  padding: 16px;
   background: var(--navy);
   color: white;
 }
-
 .connected-account-balance h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   color: inherit;
-  font-size: 17px;
-  margin-top: 8px;
+  font-size: 14px;
 }
-
+.connected-account-balance p {
+  grid-column: 1;
+  font-size: 13px;
+}
 .connected-account-balance strong {
-  display: block;
-  font-size: 36px;
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  text-align: right;
+  font-size: 29px;
   line-height: 1.2;
-  margin: 4px 0 8px;
+  overflow-wrap: anywhere;
 }
-
 .connected-account-actions,
 .connected-history-pagination {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
 }
-
 .connected-account-actions {
-  padding: 18px;
+  padding: 14px;
   align-content: center;
+  align-items: stretch;
 }
-
+.connected-account-actions > button {
+  flex: 1 1 112px;
+  min-height: 48px;
+  padding-inline: 8px;
+  white-space: normal;
+}
 .connected-topup:not([hidden]) {
   flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 12px;
-  margin-top: 4px;
 }
-
 .connected-topup label {
   flex: 0 1 210px;
 }
-
 .connected-topup input {
   width: 100%;
+  min-height: 44px;
+  font-size: 16px;
 }
-
 .connected-history-pagination {
   margin-top: 16px;
 }
@@ -133,35 +175,38 @@
 .connected-purchase {
   background: white;
   border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: clamp(16px, 3vw, 28px);
+  border-radius: var(--radius);
+  padding: clamp(14px, 3vw, 25px);
 }
-
 .connected-purchase-heading {
-  margin-bottom: 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.connected-purchase-heading h2 {
+  overflow-wrap: anywhere;
 }
 .connected-purchase-heading p {
   color: var(--muted);
 }
-.connected-purchase select {
-  width: 100%;
-}
 
 .connected-wallet {
   display: flex;
-  gap: 14px;
+  gap: 10px;
   align-items: center;
   flex-wrap: wrap;
   color: white;
   background: var(--navy);
-  border-radius: 12px;
-  padding: 15px 18px;
+  border-radius: var(--radius);
+  padding: 11px 13px;
   margin-bottom: 16px;
 }
-
 .connected-wallet > div {
   flex: 1;
-  min-width: 115px;
+  min-width: 112px;
 }
 .connected-wallet span {
   font-size: 13px;
@@ -169,44 +214,74 @@
 }
 .connected-wallet strong {
   display: block;
-  font-size: 25px;
+  font-size: 24px;
+}
+
+.connected-product-search {
+  position: relative;
+  margin-bottom: 8px;
+}
+.connected-product-search input {
+  padding-left: 38px;
+  min-height: 44px;
+  font-size: 16px;
+}
+.connected-product-search svg {
+  position: absolute;
+  bottom: 13px;
+  left: 12px;
+  color: var(--muted);
+  pointer-events: none;
 }
 .connected-product {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 15px 0;
+  gap: 10px;
+  padding: 13px 0;
   border-bottom: 1px solid var(--line);
 }
+.connected-product > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .connected-product h3 {
-  margin: 2px 0 5px;
+  margin: 2px 0 4px;
 }
 .connected-product p {
   max-width: 52ch;
+  font-size: 13px;
 }
 .connected-product-price {
-  min-width: 102px;
   display: grid;
   justify-items: end;
-  gap: 9px;
+  gap: 6px;
+  flex: 0 0 auto;
 }
 .connected-product-price strong {
   color: var(--navy);
 }
 .connected-product .quantity button {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
 }
+
 .connected-checkout {
+  position: fixed;
+  z-index: 11;
+  inset: auto var(--edge) calc(var(--operation-nav-space) + 8px);
   display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 15px;
-  margin-top: 20px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  box-shadow: 0 4px 22px #1b3d9320;
 }
-.connected-checkout label {
-  flex: 1 1 230px;
+.connected-checkout > button {
+  flex: 0 0 auto;
 }
 .connected-checkout-total {
   display: grid;
@@ -221,12 +296,13 @@
   color: var(--navy);
   font-size: 18px;
 }
+
 .connected-section {
-  margin-top: 28px;
+  margin-top: 24px;
 }
 .connected-section-title {
   color: var(--navy);
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 .connected-order-date {
   margin-top: 9px;
@@ -238,7 +314,7 @@
 }
 .connected-empty {
   background: #eef4fb;
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 14px 16px;
   color: var(--muted);
 }
@@ -249,7 +325,7 @@
 .connected-error {
   border-radius: 10px;
   padding: 12px 14px;
-  margin-top: 14px;
+  margin: 12px 0;
 }
 .connected-success {
   background: #e8f6ef;
@@ -260,22 +336,67 @@
   color: #912b35;
 }
 
-@media (max-width: 580px) {
-  .connected-account {
-    grid-template-columns: minmax(0, 1fr);
+@media (min-width: 681px) {
+  .connected-operation.has-operation-nav {
+    --operation-nav-space: 0px;
   }
-
-  .connected-purchase-heading {
-    align-items: stretch;
-    flex-direction: column;
+  .connected-topbar {
+    padding: 12px max(20px, calc((100vw - 1160px) / 2));
   }
-  .connected-checkout label {
-    flex-basis: 100%;
+  .connected-main {
+    padding: 28px 20px 56px;
+  }
+  .connected-operation:has(.connected-checkout) .connected-main {
+    padding-bottom: 56px;
   }
   .connected-heading {
-    align-items: flex-start;
+    align-items: center;
   }
-  .connected-heading .button {
-    flex-shrink: 0;
+  .connected-tabs {
+    position: static;
+    display: flex;
+    padding: 4px;
+    margin-bottom: 14px;
+    width: fit-content;
+    background: #edf3f8;
+    border: 0;
+    border-radius: var(--radius);
+  }
+  .connected-tabs button {
+    flex-direction: row;
+    min-height: 42px;
+    gap: 7px;
+    padding: 7px 12px;
+  }
+  .connected-family-nav {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .connected-family-nav .connected-tabs {
+    margin-bottom: 0;
+  }
+  .connected-account {
+    grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr);
+  }
+  .connected-account-balance {
+    display: block;
+    padding: 22px;
+  }
+  .connected-account-balance strong {
+    display: block;
+    text-align: left;
+    font-size: 36px;
+    margin: 6px 0;
+  }
+  .connected-account-actions > button {
+    flex: 0 1 auto;
+    padding-inline: 14px;
+  }
+  .connected-checkout {
+    position: sticky;
+    inset: auto 0 14px;
+    margin-top: 16px;
   }
 }

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Clock3, Minus, Plus, ScanLine, Wallet } from 'lucide-react'
-import { credit, dateLabel } from '../domain/rules'
+import { Clock3, Minus, Plus, ScanLine, Search, Wallet } from 'lucide-react'
+import { Dialog } from '../components/Dialog'
+import { credit, dateLabel, normalizeSearch } from '../domain/rules'
 import type { Tables } from '../lib/database.types'
 import {
   businessFailure,
@@ -25,6 +26,8 @@ type Props = {
 export function PurchasePanel({ client, data, userId, student, wallet, card, reload }: Props) {
   const [slotId, setSlotId] = useState('')
   const [cart, setCart] = useState<Record<string, number>>({})
+  const [query, setQuery] = useState('')
+  const [reviewOpen, setReviewOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
   const lock = useRef(false)
@@ -37,6 +40,10 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
   const availableSlots = data.slots.filter((s) => s.reserved_count < s.capacity)
   const selectedSlot =
     availableSlots.find((slot) => slot.id === slotId) ?? (!slotId ? availableSlots[0] : undefined)
+  const search = normalizeSearch(query)
+  const products = data.products.filter((product) =>
+    normalizeSearch(`${product.name} ${product.category}`).includes(search),
+  )
   const lines = data.products.filter((p) => cart[p.id] > 0)
   const total = lines.reduce((sum, p) => sum + p.price_cents * cart[p.id], 0)
   const units = lines.reduce((sum, p) => sum + cart[p.id], 0)
@@ -46,9 +53,15 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
   const unavailable = lines.some(
     (p) => restricted.has(p.id) || (p.stock_remaining !== null && cart[p.id] > p.stock_remaining),
   )
-  const canOrder = Boolean(
-    wallet && !walletBlocked && units && (!isPreorder || selectedSlot) && !outdated && !unavailable,
+  const canReview = Boolean(
+    wallet &&
+    !walletBlocked &&
+    units &&
+    (!isPreorder || availableSlots.length) &&
+    !outdated &&
+    !unavailable,
   )
+  const canOrder = canReview && (!isPreorder || !!selectedSlot)
 
   function changeQuantity(id: string, delta: number) {
     setNotice(undefined)
@@ -57,7 +70,7 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (lock.current || !canOrder) return
+    if (lock.current || !reviewOpen || !canOrder) return
 
     lock.current = true
     setBusy(true)
@@ -100,6 +113,7 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
         return
       }
       setCart({})
+      setReviewOpen(false)
       setNotice({ text: 'Pedido confirmado. A cozinha já pode começar o preparo.' })
     } catch {
       setNotice({
@@ -112,6 +126,15 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
       setBusy(false)
     }
   }
+
+  const feedback = notice && (
+    <p
+      className={notice.error ? 'connected-error' : 'connected-success'}
+      role={notice.error ? 'alert' : 'status'}
+    >
+      {notice.text}
+    </p>
+  )
 
   return (
     <form className="connected-purchase" onSubmit={submit}>
@@ -135,23 +158,35 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
           </button>
         )}
       </div>
-      {student && (
-        <div className="connected-wallet" aria-label="Carteira do aluno">
-          <Wallet size={23} />
-          <div>
-            <span>Saldo disponível</span>
-            <strong>
-              {wallet ? `${credit(wallet.balance_cents)} cr` : 'Carteira indisponível'}
-            </strong>
-          </div>
-          {wallet && wallet.daily_limit_cents !== null && (
-            <span>Limite diário de {credit(wallet.daily_limit_cents)} cr</span>
-          )}
-          {walletBlocked && <span>Carteira bloqueada para compras</span>}
+      <div className="connected-wallet" aria-label="Carteira do aluno">
+        <Wallet size={23} />
+        <div>
+          <span>Saldo disponível</span>
+          <strong>{wallet ? `${credit(wallet.balance_cents)} cr` : 'Carteira indisponível'}</strong>
         </div>
+        {wallet && wallet.daily_limit_cents !== null && (
+          <span>Limite diário de {credit(wallet.daily_limit_cents)} cr</span>
+        )}
+        {walletBlocked && <span>Carteira bloqueada para compras</span>}
+      </div>
+      {!reviewOpen && feedback}
+      {isPreorder && !availableSlots.length && (
+        <p className="notice">Sem intervalos disponíveis para novos pedidos.</p>
+      )}
+      {data.products.length > 0 && (
+        <label className="connected-product-search">
+          <span>Buscar no cardápio</span>
+          <Search size={18} aria-hidden="true" />
+          <input
+            type="search"
+            placeholder="Produto ou categoria"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
       )}
       <div className="connected-products">
-        {data.products.map((p) => {
+        {products.map((p) => {
           const quantity = cart[p.id] ?? 0
           const blocked = restricted.has(p.id)
           return (
@@ -197,60 +232,100 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
             </article>
           )
         })}
-        {!data.products.length && <p className="muted">O cardápio está vazio.</p>}
-      </div>
-      <div className="connected-checkout">
-        {isPreorder && (
-          <label>
-            <span className="connected-label">
-              <Clock3 size={16} /> Intervalo de retirada
-            </span>
-            <select
-              value={selectedSlot?.id ?? ''}
-              disabled={busy || !availableSlots.length}
-              onChange={(event) => {
-                setSlotId(event.target.value)
-                setNotice(undefined)
-              }}
-            >
-              {!selectedSlot && (
-                <option value="">
-                  {availableSlots.length ? 'Escolha outro intervalo' : 'Sem horários disponíveis'}
-                </option>
-              )}
-              {availableSlots.map((slot) => (
-                <option value={slot.id} key={slot.id}>
-                  {dateLabel(slot.service_date)} · {slot.label}
-                </option>
-              ))}
-            </select>
-          </label>
+        {!products.length && (
+          <p className="connected-empty">
+            {search ? 'Nenhum produto encontrado.' : 'O cardápio está vazio.'}
+          </p>
         )}
-        <div className="connected-checkout-total">
-          <span>
-            {units} {units === 1 ? 'item' : 'itens'}
-          </span>
-          <strong>{credit(total)} cr</strong>
-        </div>
-        <button className="button primary" disabled={!canOrder || busy}>
-          {busy ? 'Confirmando…' : isPreorder ? 'Confirmar pedido' : 'Confirmar e descontar'}
-        </button>
       </div>
       {(outdated || unavailable) && (
-        <p className="notice" role="status">
-          O cardápio mudou. Ajuste as quantidades antes de confirmar.{' '}
+        <div className="notice" role="status">
+          O cardápio mudou. Ajuste as quantidades antes de confirmar.
           <button type="button" className="button secondary" onClick={() => setCart({})}>
             Esvaziar pedido
           </button>
-        </p>
+        </div>
       )}
-      {notice && (
-        <p
-          className={notice.error ? 'connected-error' : 'connected-success'}
-          role={notice.error ? 'alert' : 'status'}
+      {units > 0 && (
+        <div className="connected-checkout">
+          <div className="connected-checkout-total">
+            <span>
+              {units} {units === 1 ? 'item' : 'itens'}
+            </span>
+            <strong>{credit(total)} cr</strong>
+          </div>
+          <button
+            type="button"
+            className="button primary"
+            disabled={!canReview || busy}
+            onClick={() => {
+              setNotice(undefined)
+              setReviewOpen(true)
+            }}
+          >
+            {isPreorder ? 'Revisar pedido' : 'Revisar venda'}
+          </button>
+        </div>
+      )}
+      {reviewOpen && (
+        <Dialog
+          title={isPreorder ? 'Conferir pedido' : 'Conferir venda'}
+          onClose={() => {
+            if (!busy) setReviewOpen(false)
+          }}
         >
-          {notice.text}
-        </p>
+          <p>
+            {student.name} · {student.class_name}
+          </p>
+          <div className="checkout-lines">
+            {lines.map((line) => (
+              <div key={line.id}>
+                <span>
+                  {cart[line.id]}× {line.name}
+                </span>
+                <strong>{credit(line.price_cents * cart[line.id])} cr</strong>
+              </div>
+            ))}
+          </div>
+          {isPreorder && (
+            <label>
+              <span className="connected-label">
+                <Clock3 size={16} /> Intervalo de retirada
+              </span>
+              <select
+                value={selectedSlot?.id ?? ''}
+                disabled={busy || !availableSlots.length}
+                onChange={(event) => {
+                  setSlotId(event.target.value)
+                  setNotice(undefined)
+                }}
+              >
+                {!selectedSlot && (
+                  <option value="">
+                    {availableSlots.length ? 'Escolha outro intervalo' : 'Sem horários disponíveis'}
+                  </option>
+                )}
+                {availableSlots.map((slot) => (
+                  <option value={slot.id} key={slot.id}>
+                    {dateLabel(slot.service_date)} · {slot.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="checkout-total">
+            <span>Total a descontar</span>
+            <strong>{credit(total)} cr</strong>
+          </div>
+          {walletBlocked && <p role="status">Carteira bloqueada para compras.</p>}
+          {(outdated || unavailable) && (
+            <p role="status">O cardápio mudou. Volte para ajustar os itens.</p>
+          )}
+          {feedback}
+          <button type="submit" className="button primary full" disabled={!canOrder || busy}>
+            {busy ? 'Confirmando…' : isPreorder ? 'Confirmar pedido' : 'Confirmar e descontar'}
+          </button>
+        </Dialog>
       )}
     </form>
   )

@@ -33,6 +33,7 @@ import {
   checkout,
   credit,
   dateLabel,
+  normalizeSearch,
   reais,
   schoolDate,
   spentOn,
@@ -48,6 +49,8 @@ import {
 import { Dialog } from '../components/Dialog'
 import { FoodArt } from '../components/FoodArt'
 import { CardScanner } from '../components/CardScanner'
+import { ProductionBoard } from '../components/ProductionBoard'
+import { SchoolMark } from '../components/SchoolMark'
 import testCard from './carteirinha-demo.png'
 
 type View = 'home' | 'menu' | 'orders' | 'history' | 'controls' | 'pos' | 'kitchen' | 'admin'
@@ -128,6 +131,7 @@ export function DemoApp() {
   }
   function navigate(next: View) {
     if (view === 'pos' && next !== view) resetCard()
+    if (next !== view) window.scrollTo(0, 0)
     setView(next)
     setQuery('')
     setError('')
@@ -250,11 +254,12 @@ export function DemoApp() {
     notify('Limite e produtos permitidos atualizados na demonstração.')
   }
   function productGrid() {
+    const search = normalizeSearch(query)
     const products = state.products.filter(
       (p) =>
         p.active &&
         (category === 'Todos' || p.category === category) &&
-        p.name.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')),
+        normalizeSearch(`${p.name} ${p.category}`).includes(search),
     )
     return (
       <>
@@ -276,6 +281,7 @@ export function DemoApp() {
             <input
               aria-label="Buscar produto"
               placeholder="Buscar no cardápio"
+              type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -288,20 +294,14 @@ export function DemoApp() {
               <article className={`product ${blocked ? 'is-blocked' : ''}`} key={p.id}>
                 <div className={`product-image bg-${p.illustration}`}>
                   <FoodArt kind={p.illustration} />
-                  {blocked ? (
-                    <span className="food-tag">
-                      <ShieldCheck size={12} /> Bloqueado
-                    </span>
-                  ) : p.id === 'juice' ? (
-                    <span className="food-tag">
-                      <Leaf size={12} /> Natural
-                    </span>
-                  ) : null}
                 </div>
                 <div className="product-info">
                   <span className="category-label">{p.category}</span>
                   <h3>{p.name}</h3>
                   <p>{p.description}</p>
+                  {blocked && (
+                    <span className="product-restriction">Bloqueado para este aluno</span>
+                  )}
                   <details className="allergens">
                     <summary>Ingredientes e alérgenos</summary>
                     <p>{p.allergens} Informações ilustrativas; confirme com a cantina.</p>
@@ -443,9 +443,7 @@ export function DemoApp() {
           </span>
         </a>
         <div className="school-brand">
-          <img src="/educa-baby-kids-logo.png" alt="Educa Baby" />
-          <img src="/educa-kids-logo.png" alt="Educa Kids" />
-          <span>Educa Baby e Kids</span>
+          <SchoolMark />
         </div>
         <nav aria-label="Navegação principal">
           {views[role].map((item) => (
@@ -501,7 +499,7 @@ export function DemoApp() {
         <div className="demo-banner">
           <span>
             <span className="demo-dot" />
-            Demonstração · dados fictícios, sem pagamentos reais
+            Demonstração com dados fictícios
           </span>
           <label>
             <span>Explorar como</span>
@@ -519,6 +517,9 @@ export function DemoApp() {
           </label>
         </div>
         <header className="topbar">
+          <div className="demo-header-mark">
+            <SchoolMark /> <strong>Cantina Educa</strong>
+          </div>
           <div className="breadcrumb">
             <Coffee size={17} />
             <span>Cantina Educa</span>
@@ -547,9 +548,6 @@ export function DemoApp() {
         <main className="main" id="inicio">
           <div className="page-heading">
             <div>
-              <p className="greeting">
-                {role === 'guardian' ? 'Tudo pronto para um bom intervalo' : 'Educa Baby e Kids'}
-              </p>
               <h1>
                 {view === 'home'
                   ? 'Olá, Juliana'
@@ -572,14 +570,14 @@ export function DemoApp() {
               </h1>
               <p className="page-description">
                 {view === 'home'
-                  ? 'O lanche deles, com a sua tranquilidade.'
+                  ? 'Saldo, compras e controle de consumo.'
                   : view === 'kitchen'
                     ? 'Pedidos confirmados, do preparo à retirada.'
                     : view === 'pos'
                       ? 'Leia a carteirinha do aluno antes de registrar a venda.'
                       : view === 'admin'
                         ? 'Acompanhe os pedidos e o consumo desta demonstração.'
-                        : 'Pequenas escolhas para um intervalo mais gostoso.'}
+                        : null}
               </p>
             </div>
             {role === 'guardian' && (
@@ -858,29 +856,7 @@ export function DemoApp() {
                   <p>Sem itens pendentes de preparo.</p>
                 )}
               </section>
-              <div className="kanban">
-                {(['confirmed', 'preparing', 'ready'] as const).map((status) => (
-                  <section className={`kanban-column column-${status}`} key={status}>
-                    <h2>
-                      <span className="column-dot" />
-                      {statusLabel[status]}
-                      <span className="count">
-                        {state.orders.filter((o) => o.status === status).length}
-                      </span>
-                    </h2>
-                    {state.orders.filter((o) => o.status === status).map(orderCard)}
-                    {!state.orders.some((o) => o.status === status) && (
-                      <div className="column-empty">
-                        {status === 'confirmed'
-                          ? 'Novos pedidos aparecem aqui.'
-                          : status === 'preparing'
-                            ? 'Tudo em dia por aqui.'
-                            : 'Os próximos lanches já vêm.'}
-                      </div>
-                    )}
-                  </section>
-                ))}
-              </div>
+              <ProductionBoard orders={state.orders} renderOrder={orderCard} />
               <p className="muted">
                 A entrega é confirmada no balcão após a conferência do aluno. Nesta versão, as
                 atualizações são compartilhadas apenas nesta aba.
@@ -1070,7 +1046,6 @@ export function DemoApp() {
               <Coffee size={15} />
               Cantina Educa
             </span>
-            <span>Mais cuidado. Mais intervalo.</span>
             <button onClick={() => setModal('help')}>Precisa de ajuda?</button>
           </footer>
         </main>

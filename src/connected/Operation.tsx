@@ -1,5 +1,16 @@
 import { useId, useRef, useState } from 'react'
-import { CheckCircle2, Coffee, LogOut, RefreshCw, ShoppingBag } from 'lucide-react'
+import {
+  CheckCircle2,
+  LogOut,
+  PackageCheck,
+  RefreshCw,
+  ScanLine,
+  ShoppingBag,
+  UtensilsCrossed,
+  Wallet,
+} from 'lucide-react'
+import { ProductionBoard } from '../components/ProductionBoard'
+import { SchoolMark } from '../components/SchoolMark'
 import { statusLabel, type OrderStatus } from '../domain/model'
 import { credit, dateLabel } from '../domain/rules'
 import { CardSale } from './CardSale'
@@ -55,6 +66,16 @@ export function Operation({
   const preorders = orders.filter((o) => o.student_id === student?.id && o.channel === 'preorder')
   const current = orders.filter((o) => ['confirmed', 'preparing', 'ready'].includes(o.status))
   const recent = orders.filter((o) => o.status === 'delivered' || o.status === 'cancelled')
+
+  function changeGuardianTab(tab: typeof guardianTab) {
+    if (tab !== guardianTab) window.scrollTo(0, 0)
+    setGuardianTab(tab)
+  }
+
+  function changeCashierTab(tab: typeof cashierTab) {
+    if (tab !== cashierTab) window.scrollTo(0, 0)
+    setCashierTab(tab)
+  }
 
   async function advance(order: Order, status: OrderStatus) {
     if (lock.current) return
@@ -137,16 +158,16 @@ export function Operation({
   }
 
   return (
-    <div className="connected-operation">
+    <div
+      className={`connected-operation${data && ((guardian && student) || cashier) ? ' has-operation-nav' : ''}`}
+    >
       <header className="connected-topbar">
         <div className="connected-brand">
-          <span className="brand-mark">
-            <Coffee size={23} />
-          </span>
+          <SchoolMark />
           <strong>Cantina Educa</strong>
         </div>
         <button className="button secondary" onClick={logout}>
-          <LogOut size={17} /> Sair
+          <LogOut size={17} aria-hidden="true" /> Sair
         </button>
       </header>
       <main className="connected-main">
@@ -155,8 +176,13 @@ export function Operation({
             <p className="muted">{profile.display_name}</p>
             <h1>{titles[profile.role]}</h1>
           </div>
-          <button className="button secondary" onClick={() => void reload()}>
-            <RefreshCw size={16} /> Atualizar
+          <button
+            className="icon-button"
+            aria-label="Atualizar dados"
+            title="Atualizar dados"
+            onClick={() => void reload()}
+          >
+            <RefreshCw size={18} aria-hidden="true" />
           </button>
         </div>
         <p className="notice connected-environment">Homologação com alunos e créditos de teste.</p>
@@ -171,39 +197,41 @@ export function Operation({
             {guardian && student && (
               <>
                 <div className="connected-family-nav">
-                  <div
-                    className="tabs connected-tabs"
-                    role="group"
-                    aria-label="Portal do responsável"
-                  >
+                  <nav className="connected-tabs" aria-label="Portal do responsável">
                     <button
                       className={guardianTab === 'wallet' ? 'active' : ''}
                       aria-pressed={guardianTab === 'wallet'}
-                      onClick={() => setGuardianTab('wallet')}
+                      onClick={() => changeGuardianTab('wallet')}
                     >
+                      <Wallet size={19} aria-hidden="true" />
                       Carteira e compras
                     </button>
                     <button
                       className={guardianTab === 'preorder' ? 'active' : ''}
                       aria-pressed={guardianTab === 'preorder'}
-                      onClick={() => setGuardianTab('preorder')}
+                      onClick={() => changeGuardianTab('preorder')}
                     >
+                      <UtensilsCrossed size={19} aria-hidden="true" />
                       Pedido antecipado
                     </button>
-                  </div>
+                  </nav>
                   <label className="connected-student-select">
                     <span id={studentLabelId}>Aluno</span>
                     <select
                       aria-labelledby={studentLabelId}
+                      aria-describedby={`${studentLabelId}-class`}
                       value={student.id}
                       onChange={(event) => setStudentId(event.target.value)}
                     >
                       {data.students.map((item) => (
                         <option value={item.id} key={item.id}>
-                          {item.name} · {item.class_name}
+                          {item.name}
                         </option>
                       ))}
                     </select>
+                    <small id={`${studentLabelId}-class`} className="muted">
+                      {student.class_name}
+                    </small>
                   </label>
                 </div>
                 {guardianTab === 'wallet' && (
@@ -227,22 +255,24 @@ export function Operation({
               </div>
             )}
             {cashier && (
-              <div className="tabs connected-tabs" role="group" aria-label="Operações do balcão">
+              <nav className="connected-tabs" aria-label="Operações do balcão">
                 <button
                   className={cashierTab === 'sales' ? 'active' : ''}
                   aria-pressed={cashierTab === 'sales'}
-                  onClick={() => setCashierTab('sales')}
+                  onClick={() => changeCashierTab('sales')}
                 >
+                  <ScanLine size={19} aria-hidden="true" />
                   Venda no balcão
                 </button>
                 <button
                   className={cashierTab === 'pickup' ? 'active' : ''}
                   aria-pressed={cashierTab === 'pickup'}
-                  onClick={() => setCashierTab('pickup')}
+                  onClick={() => changeCashierTab('pickup')}
                 >
+                  <PackageCheck size={19} aria-hidden="true" />
                   {kitchen ? 'Pedidos' : 'Retiradas'}
                 </button>
-              </div>
+              </nav>
             )}
             {!error && guardian && guardianTab === 'preorder' && student && (
               <PurchasePanel
@@ -284,26 +314,9 @@ export function Operation({
             )}
 
             {kitchen && cashierTab === 'pickup' && (
-              <section className="connected-section" aria-label="Fila de preparo">
-                <div className="kanban">
-                  {(['confirmed', 'preparing', 'ready'] as const).map((status) => {
-                    const group = current.filter((o) => o.status === status)
-                    return (
-                      <section className={`kanban-column column-${status}`} key={status}>
-                        <h2>
-                          <span className="column-dot" />
-                          {statusLabel[status]} <span className="count">{group.length}</span>
-                        </h2>
-                        {group.length ? (
-                          group.map(renderOrder)
-                        ) : (
-                          <p className="column-empty">Nenhum pedido nesta etapa.</p>
-                        )}
-                      </section>
-                    )
-                  })}
-                </div>
-              </section>
+              <div className="connected-section">
+                <ProductionBoard orders={current} renderOrder={renderOrder} />
+              </div>
             )}
 
             {cashier && !kitchen && cashierTab === 'pickup' && (

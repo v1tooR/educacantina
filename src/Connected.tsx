@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { LogOut, ShieldCheck, Mail } from 'lucide-react'
+import { SchoolMark } from './components/SchoolMark'
 import { configurationError, supabase } from './lib/client'
 import { Operation } from './connected/Operation'
 import type { Profile } from './connected/repository'
@@ -106,7 +107,7 @@ export function Connected() {
   return (
     <main className="access-page">
       <div className="access-brand">
-        <img src="/educa-kids-logo.png" alt="Educa Kids" />
+        <SchoolMark />
         <span>Cantina Educa</span>
       </div>
       <div className="access-card">
@@ -174,7 +175,6 @@ export function Connected() {
           {message}
         </p>
       </div>
-      <p className="muted">Educa Baby e Kids · Alimentando bons momentos.</p>
     </main>
   )
 }
