@@ -7,6 +7,7 @@ export interface Student {
   registration: string
   balanceCents: number
   dailyLimitCents: number | null
+  spendingBlocked: boolean
   blockedProductIds: string[]
 }
 export interface Product {

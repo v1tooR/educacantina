@@ -50,8 +50,12 @@ try {
   const page = await context.newPage()
   page.setDefaultTimeout(10000)
   const pageErrors = [],
-    failedRequests = []
+    failedRequests = [],
+    remoteRequests = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('request', (request) => {
+    if (new URL(request.url()).hostname.endsWith('.supabase.co')) remoteRequests.push(request.url())
+  })
   page.on('response', (response) => {
     if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`)
   })
@@ -69,6 +73,7 @@ try {
   )
   await mkdir('output/screenshots', { recursive: true })
   await page.screenshot({ path: 'output/screenshots/responsavel-desktop.png', fullPage: true })
+  await page.getByRole('button', { name: 'Pedido antecipado', exact: true }).click()
   await page.getByRole('button', { name: 'Adicionar Pão de queijo', exact: true }).click()
   await page.getByRole('button', { name: 'Adicionar Suco de laranja', exact: true }).click()
   await page.getByRole('button', { name: 'Escolher horário', exact: true }).click()
@@ -90,7 +95,7 @@ try {
   await page.getByRole('button', { name: 'Controle de consumo', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Pão de queijo Salgados', exact: true }).check()
   await page.getByRole('button', { name: 'Salvar combinados', exact: true }).click()
-  await page.getByRole('button', { name: 'Cardápio', exact: true }).click()
+  await page.getByRole('button', { name: 'Pedido antecipado', exact: true }).click()
   assert.equal(
     await page.getByRole('button', { name: 'Adicionar Pão de queijo', exact: true }).isDisabled(),
     true,
@@ -108,11 +113,31 @@ try {
   console.log('Validando painéis e mobile…')
   await page.screenshot({ path: 'output/screenshots/administracao-desktop.png', fullPage: true })
   await page.getByLabel('Explorar como', { exact: true }).selectOption('cashier')
+  assert.equal(
+    await page.getByRole('button', { name: 'Adicionar Suco de laranja', exact: true }).count(),
+    0,
+  )
+  await page.getByRole('button', { name: 'Usar carteirinha de teste', exact: true }).click()
+  await page.getByText('Théo Oliveira', { exact: true }).waitFor()
+  await page.getByRole('button', { name: 'Adicionar Suco de laranja', exact: true }).click()
+  await page.getByRole('button', { name: 'Conferir venda', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirmar e descontar', exact: true }).click()
+  await page.getByRole('heading', { name: 'Ler carteirinha', exact: true }).waitFor()
+  await page.screenshot({ path: 'output/screenshots/balcao-desktop.png', fullPage: true })
+  await page.getByLabel('Explorar como', { exact: true }).selectOption('guardian')
   await page
     .getByRole('button', { name: 'Selecionar Théo Oliveira, Maternal II', exact: true })
     .click()
-  await page.screenshot({ path: 'output/screenshots/balcao-desktop.png', fullPage: true })
+  assert.match(await page.locator('.balance').innerText(), /63/)
+  await page.getByRole('button', { name: 'Bloquear compras', exact: true }).click()
+  await page.getByLabel('Explorar como', { exact: true }).selectOption('cashier')
+  await page.getByRole('button', { name: 'Usar carteirinha de teste', exact: true }).click()
+  await page.getByText('As compras deste aluno estão bloqueadas.', { exact: true }).waitFor()
+  assert.ok(
+    await page.getByRole('button', { name: 'Adicionar Suco de laranja', exact: true }).isDisabled(),
+  )
   await page.getByLabel('Explorar como', { exact: true }).selectOption('guardian')
+  await page.getByRole('button', { name: 'Desbloquear compras', exact: true }).click()
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await page.getByRole('button', { name: 'Início', exact: true }).click()
@@ -126,13 +151,14 @@ try {
       path: `output/screenshots/responsavel-mobile-${width}.png`,
       fullPage: true,
     })
-    await page.getByRole('button', { name: 'Cardápio', exact: true }).click()
+    await page.getByRole('button', { name: 'Antecipar', exact: true }).click()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
   }
   assert.deepEqual(pageErrors, [], 'Sem erros JS no navegador')
   assert.deepEqual(failedRequests, [], 'Sem assets quebrados')
+  assert.deepEqual(remoteRequests, [], 'A demonstração funciona sem consultar o Supabase')
   console.log(
-    'UI validada: pedido → cozinha → retirada; limites; saldo insuficiente; navegação mobile 320/390px; sem erros JS/assets. Capturas em output/screenshots/.',
+    'UI validada: pedido, retirada, QR de demonstração, venda, bloqueio e recarga, sem Supabase. Mobile 320/390px. Capturas em output/screenshots/.',
   )
 } finally {
   await browser?.close()

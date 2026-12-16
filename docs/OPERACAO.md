@@ -4,7 +4,7 @@
 
 Sem variáveis de ambiente, o desenvolvimento inicia em modo de demonstração. Os dados ficam em memória e cada aba tem sua própria sessão de teste.
 
-`.env.local` é ignorado pelo Git. Copie de `.env.example` somente se quiser fixar o modo. Para demonstração publicável futuramente, use `VITE_APP_MODE=demo`; para entrada conectada, `connected`. Build sem modo explícito exibe configuração. A publicação não foi realizada nesta tarefa.
+`.env.local` é ignorado pelo Git. Para validação sem login e com dados fictícios, defina `VITE_APP_MODE=demo` na hospedagem. Para conectar ao Supabase e voltar ao acesso por código, defina `VITE_APP_MODE=connected`, `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` e gere outro build. Build sem modo explícito exibe configuração.
 
 Na hospedagem estática, publicar apenas `dist/`, com HTTPS. `.htaccess` atende Apache compatível; `_headers` atende provedores que suportem esse formato. Eles não se aplicam automaticamente ao Vite ou a todos os servidores. Validar os headers no domínio final; acrescentar uma CSP com `connect-src` limitado à instância Supabase/Realtime e `img-src` ao Storage homologado antes da operação real.
 

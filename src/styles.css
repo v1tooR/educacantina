@@ -571,6 +571,9 @@ h1 {
   border-radius: 50%;
   background: #90d8c8;
 }
+.spending-toggle {
+  margin-top: 10px;
+}
 .balance {
   font-size: 47px;
   line-height: 1.1;
@@ -1053,7 +1056,7 @@ h1 {
   padding: 14px 16px;
   border-radius: 10px;
   font-size: 12px;
-  color: #5c7390;
+  color: #4b627c;
   line-height: 1.65;
   margin: 16px 0;
 }

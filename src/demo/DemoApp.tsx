@@ -1,16 +1,14 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowDownLeft,
   ArrowUpRight,
   Bell,
-  BookOpen,
   Check,
   CheckCircle2,
   ChevronRight,
   CircleHelp,
   Clock3,
   Coffee,
-  CreditCard,
   Flame,
   History,
   LayoutDashboard,
@@ -19,6 +17,7 @@ import {
   Minus,
   Plus,
   Search,
+  ScanLine,
   Settings2,
   ShieldCheck,
   ShoppingBag,
@@ -48,13 +47,15 @@ import {
 } from '../domain/model'
 import { Dialog } from '../components/Dialog'
 import { FoodArt } from '../components/FoodArt'
+import { CardScanner } from '../components/CardScanner'
+import testCard from './carteirinha-demo.png'
 
 type View = 'home' | 'menu' | 'orders' | 'history' | 'controls' | 'pos' | 'kitchen' | 'admin'
 const views = {
   guardian: [
-    { id: 'home', label: 'Meu dia', icon: LayoutDashboard },
-    { id: 'menu', label: 'Cardápio', icon: UtensilsCrossed },
-    { id: 'orders', label: 'Meus pedidos', icon: ShoppingBag },
+    { id: 'home', label: 'Carteira', icon: LayoutDashboard },
+    { id: 'menu', label: 'Pedido antecipado', icon: UtensilsCrossed },
+    { id: 'orders', label: 'Compras', icon: ShoppingBag },
     { id: 'history', label: 'Movimentações', icon: History },
     { id: 'controls', label: 'Controle de consumo', icon: ShieldCheck },
   ],
@@ -82,7 +83,8 @@ export function DemoApp() {
   const current = useRef(state)
   const [role, setRole] = useState<Role>('guardian')
   const [view, setView] = useState<View>('home')
-  const [studentId, setStudentId] = useState('theo')
+  const [familyStudentId, setFamilyStudentId] = useState('theo')
+  const [scannedStudentId, setScannedStudentId] = useState<string | null>(null)
   const [category, setCategory] = useState('Todos')
   const [query, setQuery] = useState('')
   const [cart, setCart] = useState<Record<string, number>>({})
@@ -92,6 +94,7 @@ export function DemoApp() {
   const [toast, setToast] = useState('')
   const [error, setError] = useState('')
   const requestKey = useRef(crypto.randomUUID())
+  const studentId = (view === 'pos' ? scannedStudentId : familyStudentId) ?? familyStudentId
   const student = state.students.find((s) => s.id === studentId)!
   const cartItems = state.products
     .filter((p) => cart[p.id])
@@ -124,6 +127,7 @@ export function DemoApp() {
     }
   }
   function navigate(next: View) {
+    if (view === 'pos' && next !== view) resetCard()
     setView(next)
     setQuery('')
     setError('')
@@ -135,10 +139,39 @@ export function DemoApp() {
     requestKey.current = crypto.randomUUID()
   }
   function chooseStudent(next: string) {
-    setStudentId(next)
+    setFamilyStudentId(next)
     setCart({})
     setError('')
     requestKey.current = crypto.randomUUID()
+  }
+  function resetCard() {
+    setScannedStudentId(null)
+    setCart({})
+    setError('')
+  }
+  const readCard = useCallback((code: string) => {
+    const match = current.current.students.find(
+      (item) => `CANTINA-EDUCA-DEMO:${item.registration}` === code.trim(),
+    )
+    if (!match) {
+      setError('Carteirinha inválida. Use o QR da demonstração.')
+      return
+    }
+    setCart({})
+    setError('')
+    requestKey.current = crypto.randomUUID()
+    setScannedStudentId(match.id)
+  }, [])
+  function toggleSpending() {
+    const spendingBlocked = !student.spendingBlocked
+    mutate((s) => ({
+      ...s,
+      students: s.students.map((item) =>
+        item.id === studentId ? { ...item, spendingBlocked } : item,
+      ),
+    }))
+    setCart({})
+    notify(spendingBlocked ? 'Novas compras bloqueadas.' : 'Compras liberadas.')
   }
   function changeCart(id: string, delta: number) {
     setCart((c) => ({ ...c, [id]: Math.max(0, Math.min(20, (c[id] ?? 0) + delta)) }))
@@ -146,6 +179,7 @@ export function DemoApp() {
     setError('')
   }
   function confirmOrder() {
+    if (view === 'pos' && !scannedStudentId) return
     if (
       mutate((s) =>
         checkout(s, {
@@ -164,7 +198,8 @@ export function DemoApp() {
           ? 'Venda registrada e lanche entregue. Saldo atualizado.'
           : 'Lanche combinado! Seu pedido já está na cozinha.',
       )
-      if (view !== 'pos') navigate('orders')
+      if (view === 'pos') resetCard()
+      else navigate('orders')
     }
   }
   function changeStatus(order: Order, next: OrderStatus) {
@@ -248,7 +283,7 @@ export function DemoApp() {
         </div>
         <div className="product-grid">
           {products.map((p) => {
-            const blocked = student.blockedProductIds.includes(p.id)
+            const blocked = student.spendingBlocked || student.blockedProductIds.includes(p.id)
             return (
               <article className={`product ${blocked ? 'is-blocked' : ''}`} key={p.id}>
                 <div className={`product-image bg-${p.illustration}`}>
@@ -285,7 +320,7 @@ export function DemoApp() {
                         </button>
                         <span aria-live="polite">{cart[p.id]}</span>
                         <button
-                          disabled={cart[p.id] >= 20 || cart[p.id] >= p.stock}
+                          disabled={blocked || cart[p.id] >= 20 || cart[p.id] >= p.stock}
                           onClick={() => changeCart(p.id, 1)}
                           aria-label={`Adicionar ${p.name}`}
                         >
@@ -541,7 +576,7 @@ export function DemoApp() {
                   : view === 'kitchen'
                     ? 'Pedidos confirmados, do preparo à retirada.'
                     : view === 'pos'
-                      ? 'Identifique o aluno, confira os itens e registre a venda.'
+                      ? 'Leia a carteirinha do aluno antes de registrar a venda.'
                       : view === 'admin'
                         ? 'Acompanhe os pedidos e o consumo desta demonstração.'
                         : 'Pequenas escolhas para um intervalo mais gostoso.'}
@@ -553,12 +588,12 @@ export function DemoApp() {
                 onClick={() => navigate('orders')}
               >
                 <ShoppingBag size={16} />
-                Ver meus pedidos
+                Ver compras
               </button>
             )}
           </div>
 
-          {(role === 'guardian' || view === 'pos') && (
+          {role === 'guardian' && (
             <div className="student-picker" role="group" aria-label="Selecionar aluno">
               {state.students.map((s) => (
                 <button
@@ -580,9 +615,7 @@ export function DemoApp() {
               ))}
               <span className="family-note">
                 <Users size={15} />
-                {view === 'pos'
-                  ? 'Busca manual de alunos fictícios'
-                  : 'Sua família, sempre por perto'}
+                Alunos da demonstração
               </span>
             </div>
           )}
@@ -598,7 +631,7 @@ export function DemoApp() {
                     <span>Carteira do {student.name.split(' ')[0]}</span>
                     <span className="wallet-active">
                       <span />
-                      Ativa
+                      {student.spendingBlocked ? 'Bloqueada' : 'Ativa'}
                     </span>
                   </div>
                   <div className="balance">
@@ -652,6 +685,10 @@ export function DemoApp() {
                   <button className="text-button" onClick={() => navigate('controls')}>
                     Ajustar limite e permissões <ChevronRight size={14} />
                   </button>
+                  <button className="button secondary spending-toggle" onClick={toggleSpending}>
+                    <ShieldCheck size={16} aria-hidden="true" />
+                    {student.spendingBlocked ? 'Desbloquear compras' : 'Bloquear compras'}
+                  </button>
                 </section>
                 <section className="next-order-card">
                   <div className="section-top">
@@ -703,33 +740,24 @@ export function DemoApp() {
               )}
               <div className="section-heading">
                 <div>
-                  <h2>O intervalo pede um lanche.</h2>
-                  <p>Feito com carinho, aqui na cantina.</p>
+                  <h2>Compras recentes</h2>
                 </div>
-                <button className="text-button" onClick={() => navigate('menu')}>
-                  Ver cardápio completo <ChevronRight size={16} />
+                <button className="text-button" onClick={() => navigate('orders')}>
+                  Ver todas <ChevronRight size={16} />
                 </button>
               </div>
-              {productGrid()}
-              <div className="planning-strip">
-                <div className="planning-icon">
-                  <BookOpen size={26} />
-                </div>
-                <div>
-                  <h3>Um lanche a menos para se preocupar.</h3>
-                  <p>
-                    Combine o próximo intervalo com antecedência. Escolha os itens e o horário de
-                    retirada.
-                  </p>
-                </div>
-                <button className="button secondary" onClick={() => navigate('menu')}>
-                  Planejar o próximo lanche <ChevronRight size={16} />
-                </button>
-              </div>
+              {studentOrders.length ? (
+                <div className="orders-grid">{studentOrders.slice(0, 3).map(orderCard)}</div>
+              ) : (
+                <p className="notice">As compras deste aluno aparecerão aqui.</p>
+              )}
             </>
           )}
           {view === 'menu' && (
             <>
+              {student.spendingBlocked && (
+                <p className="notice">As compras deste aluno estão bloqueadas.</p>
+              )}
               {productGrid()}
               <p className="food-notice">
                 <Leaf size={16} />
@@ -738,7 +766,17 @@ export function DemoApp() {
               </p>
             </>
           )}
-          {view === 'pos' && (
+          {view === 'pos' && !scannedStudentId && (
+            <>
+              <CardScanner locked={false} onRead={readCard} sampleCard={testCard} />
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+            </>
+          )}
+          {view === 'pos' && scannedStudentId && (
             <>
               <div className="pos-info">
                 <div>
@@ -759,11 +797,12 @@ export function DemoApp() {
                   </strong>
                 </div>
               </div>
-              <div className="notice">
-                <CreditCard size={18} />
-                Nesta demonstração, selecione o aluno acima. Leitura pela câmera e emissão dos
-                cartões estão na próxima etapa.
-              </div>
+              <button className="button secondary" onClick={resetCard}>
+                <ScanLine size={18} aria-hidden="true" /> Ler outra carteirinha
+              </button>
+              {student.spendingBlocked && (
+                <p className="notice">As compras deste aluno estão bloqueadas.</p>
+              )}
               {productGrid()}
             </>
           )}
@@ -1052,14 +1091,16 @@ export function DemoApp() {
                   ? 'Controles'
                   : item.id === 'home'
                     ? 'Início'
-                    : item.id === 'orders'
-                      ? 'Pedidos'
-                      : item.label}
+                    : item.id === 'orders' && role === 'guardian'
+                      ? 'Compras'
+                      : item.id === 'menu'
+                        ? 'Antecipar'
+                        : item.label}
             </span>
           </button>
         ))}
       </nav>
-      {cartCount > 0 && ['home', 'menu', 'pos'].includes(view) && (
+      {cartCount > 0 && (view === 'menu' || (view === 'pos' && scannedStudentId)) && (
         <div className="cart-bar">
           <div>
             <span className="cart-count">
@@ -1147,7 +1188,7 @@ export function DemoApp() {
           )}
           <button className="button primary full" onClick={confirmOrder}>
             <CheckCircle2 size={18} />
-            {view === 'pos' ? 'Confirmar venda e entrega' : 'Confirmar pedido'}
+            {view === 'pos' ? 'Confirmar e descontar' : 'Confirmar pedido'}
           </button>
           <p className="dialog-note">Demonstração: somente créditos fictícios.</p>
         </Dialog>

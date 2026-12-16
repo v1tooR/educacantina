@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Camera, ImagePlus, ScanLine } from 'lucide-react'
 import type { IScannerControls } from '@zxing/browser'
+import './card-scanner.css'
 
 export function CardScanner({
   locked,
   onRead,
+  sampleCard,
 }: {
   locked: boolean
   onRead: (code: string) => void
+  sampleCard?: string
 }) {
   const [camera, setCamera] = useState(false)
   const [readingImage, setReadingImage] = useState(false)
@@ -73,17 +76,15 @@ export function CardScanner({
     return stop
   }, [camera, onRead])
 
-  async function readImage(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0]
-    event.currentTarget.value = ''
-    if (!file || locked || imageRead.current) return
+  async function readImage(source: File | string) {
+    if (locked || imageRead.current) return
 
     const reader = new AbortController()
     imageRead.current = reader
     setCamera(false)
     setReadingImage(true)
     setError('')
-    const url = URL.createObjectURL(file)
+    const url = typeof source === 'string' ? source : URL.createObjectURL(source)
     try {
       const { BrowserQRCodeReader } = await import('@zxing/browser')
       const result = await new BrowserQRCodeReader().decodeFromImageUrl(url)
@@ -92,15 +93,21 @@ export function CardScanner({
       if (!reader.signal.aborted)
         setError('Não encontrei o QR code na foto. Enquadre toda a carteirinha e tente de novo.')
     } finally {
-      URL.revokeObjectURL(url)
+      if (typeof source !== 'string') URL.revokeObjectURL(url)
       imageRead.current = null
       if (!reader.signal.aborted) setReadingImage(false)
     }
   }
 
+  function selectImage(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (file) void readImage(file)
+  }
+
   return (
-    <section className="connected-purchase connected-card-scan" aria-labelledby="card-scan-title">
-      <span className="connected-card-icon">
+    <section className="card-scanner" aria-labelledby="card-scan-title">
+      <span className="card-scanner-icon">
         <ScanLine size={26} aria-hidden="true" />
       </span>
       <h2 id="card-scan-title">Ler carteirinha</h2>
@@ -108,13 +115,13 @@ export function CardScanner({
       {camera && (
         <video
           ref={video}
-          className="connected-card-preview"
+          className="card-scanner-preview"
           muted
           playsInline
           aria-label="Prévia da câmera"
         />
       )}
-      <div className="connected-card-controls">
+      <div className="card-scanner-controls">
         <button
           className="button primary"
           disabled={locked || readingImage}
@@ -135,19 +142,31 @@ export function CardScanner({
         >
           <ImagePlus size={18} aria-hidden="true" /> Ler QR pela foto
         </button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          onChange={(event) => void readImage(event)}
-          hidden
-        />
+        <input ref={fileInput} type="file" accept="image/*" onChange={selectImage} hidden />
+        {sampleCard && (
+          <button
+            className="button secondary"
+            disabled={locked || readingImage}
+            onClick={() => void readImage(sampleCard)}
+          >
+            Usar carteirinha de teste
+          </button>
+        )}
       </div>
+      {sampleCard && (
+        <a
+          className="text-button card-scanner-download"
+          href={sampleCard}
+          download="carteirinha-de-teste.png"
+        >
+          Baixar QR de teste
+        </a>
+      )}
       {(locked || readingImage) && (
         <p role="status">{locked ? 'Conferindo carteirinha…' : 'Lendo a foto…'}</p>
       )}
       {error && (
-        <p className="connected-error" role="alert">
+        <p className="error" role="alert">
           {error}
         </p>
       )}

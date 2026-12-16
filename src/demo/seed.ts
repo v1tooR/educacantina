@@ -13,6 +13,7 @@ export function createDemo(now = new Date()): CantinaState {
         registration: 'DEMO-001',
         balanceCents: 8000,
         dailyLimitCents: 2500,
+        spendingBlocked: false,
         blockedProductIds: ['soda'],
       },
       {
@@ -22,6 +23,7 @@ export function createDemo(now = new Date()): CantinaState {
         registration: 'DEMO-002',
         balanceCents: 1200,
         dailyLimitCents: 2000,
+        spendingBlocked: false,
         blockedProductIds: [],
       },
     ],

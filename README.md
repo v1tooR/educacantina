@@ -24,10 +24,10 @@ $env:VITE_APP_MODE = 'demo'
 npm run dev
 ```
 
-1. Como **Responsável**, selecione um filho, adicione produtos, escolha o intervalo e confirme.
+1. Como **Responsável**, use **Carteira** para recarregar créditos fictícios, acompanhar compras ou bloquear o uso. Para reservar, abra **Pedido antecipado**, escolha os produtos e confirme o intervalo.
 2. Em **Explorar como → Cozinha**, avance o preparo até ficar pronto.
 3. Em **Balcão → Retiradas**, confirme a entrega após conferir o aluno.
-4. Em **Administração**, acompanhe os pedidos, o estoque de exemplo e as vagas.
+4. No **Ponto de venda**, use a carteirinha de teste ou leia o QR com a câmera. Confira o aluno, adicione itens e confirme o débito. Volte ao perfil **Responsável** para consultar o histórico.
 
 O saldo, estoque e histórico se atualizam entre os ambientes **nesta mesma aba**. Atualizar a página reinicia os exemplos. A troca de perfil e a recarga fictícia existem somente no modo de demonstração.
 
@@ -71,7 +71,7 @@ Capturas ficam em `output/screenshots/` e não são versionadas. O workflow em `
 | `VITE_APP_MODE=connected`       | Autenticação e operação da cantina no Supabase            |
 | Build sem modo explícito        | Tela de configuração; não assume demonstração ou produção |
 
-Para gerar um build de demonstração, copie `.env.example` para `.env.local`, mantenha `VITE_APP_MODE=demo` e execute `npm run build`. **O build gerado sem esse arquivo durante a validação fica propositalmente bloqueado por configuração.**
+Para publicar a demonstração sem login a partir do repositório, defina `VITE_APP_MODE=demo` na hospedagem e gere o build com `npm run build`. O diretório de saída é `dist`. A demonstração funciona com dados fictícios no próprio navegador.
 
 Para acesso conectado, preencha a URL e uma chave `sb_publishable_...` de um **novo** projeto. Não copie `.env.local`, identificador de projeto, secrets, usuários ou dados pessoais de `educababykids`. Chaves administrativas são exclusivas do backend.
 

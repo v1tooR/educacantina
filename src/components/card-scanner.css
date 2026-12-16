@@ -1,0 +1,42 @@
+.card-scanner {
+  padding: clamp(16px, 3vw, 28px);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  margin-top: 14px;
+}
+
+.card-scanner-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  color: var(--navy);
+  background: #e7f0fb;
+}
+
+.card-scanner-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.card-scanner-controls .button {
+  min-height: 46px;
+}
+
+.card-scanner-download {
+  margin-top: 12px;
+}
+
+.card-scanner-preview {
+  display: block;
+  width: min(100%, 460px);
+  max-height: 60vh;
+  margin-top: 16px;
+  border-radius: 12px;
+  background: var(--navy);
+}

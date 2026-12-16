@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CardScanner } from './CardScanner'
+import { CardScanner } from '../components/CardScanner'
 import { PurchasePanel } from './PurchasePanel'
 import { loadCardAccount, type CantinaClient, type OperationData } from './repository'
 

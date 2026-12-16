@@ -49,6 +49,7 @@ export function checkout(state: CantinaState, input: Checkout, now = new Date())
   }
   const student = state.students.find((s) => s.id === input.studentId)
   if (!student || !input.idempotencyKey) throw new Error('Selecione o aluno antes de confirmar.')
+  if (student.spendingBlocked) throw new Error('As compras deste aluno estão bloqueadas.')
   if (
     !input.items.length ||
     input.items.length > 30 ||
