@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Camera, ImagePlus, ScanLine } from 'lucide-react'
 import type { IScannerControls } from '@zxing/browser'
@@ -122,8 +123,9 @@ export function CardScanner({
         />
       )}
       <div className="card-scanner-controls">
-        <button
-          className="button primary"
+        <Button
+          variant="default"
+          className="button"
           disabled={locked || readingImage}
           onClick={() => {
             setError('')
@@ -131,9 +133,10 @@ export function CardScanner({
           }}
         >
           <Camera size={18} aria-hidden="true" /> {camera ? 'Fechar câmera' : 'Abrir câmera'}
-        </button>
-        <button
-          className="button secondary"
+        </Button>
+        <Button
+          variant="outline"
+          className="button"
           disabled={locked || readingImage}
           onClick={() => {
             setCamera(false)
@@ -141,26 +144,25 @@ export function CardScanner({
           }}
         >
           <ImagePlus size={18} aria-hidden="true" /> Ler QR pela foto
-        </button>
+        </Button>
         <input ref={fileInput} type="file" accept="image/*" onChange={selectImage} hidden />
         {sampleCard && (
-          <button
-            className="button secondary"
+          <Button
+            variant="outline"
+            className="button"
             disabled={locked || readingImage}
             onClick={() => void readImage(sampleCard)}
           >
             Usar carteirinha de teste
-          </button>
+          </Button>
         )}
       </div>
       {sampleCard && (
-        <a
-          className="text-button card-scanner-download"
-          href={sampleCard}
-          download="carteirinha-de-teste.png"
-        >
-          Baixar QR de teste
-        </a>
+        <Button asChild variant="link" size="sm" className="card-scanner-download">
+          <a href={sampleCard} download="carteirinha-de-teste.png">
+            Baixar QR de teste
+          </a>
+        </Button>
       )}
       {(locked || readingImage) && (
         <p role="status">{locked ? 'Conferindo carteirinha…' : 'Lendo a foto…'}</p>

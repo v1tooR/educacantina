@@ -1,10 +1,33 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { LogOut, ShieldCheck, Mail } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import {
+  LogOut,
+  ShieldCheck,
+  Mail,
+  ArrowLeft,
+  ArrowRight,
+  Wallet,
+  QrCode,
+  ShoppingBag,
+  Loader2,
+  Info,
+} from 'lucide-react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { SchoolMark } from './components/SchoolMark'
 import { configurationError, supabase } from './lib/client'
-import { Operation } from './connected/Operation'
 import type { Profile } from './connected/repository'
 import type { Role } from './domain/model'
+
+const Operation = lazy(() =>
+  import('./connected/Operation').then((module) => ({ default: module.Operation })),
+)
 
 function isRole(role: string): role is Role {
   return role === 'guardian' || role === 'kitchen' || role === 'cashier' || role === 'admin'
@@ -13,11 +36,28 @@ function isRole(role: string): role is Role {
 export function Connected() {
   const [userId, setUserId] = useState<string | null | undefined>()
   const [loaded, setLoaded] = useState<{ id: string; profile: Profile | null; error?: string }>()
-  const [email, setEmail] = useState('')
-  const [token, setToken] = useState('')
   const [sent, setSent] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [messageError, setMessageError] = useState(false)
+  const schema = z.object({
+    email: z.string().trim().email('Informe um e-mail válido.'),
+    token: sent
+      ? z
+          .string()
+          .trim()
+          .regex(/^\d{6,10}$/, 'Informe o código recebido por e-mail.')
+      : z.string(),
+  })
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    clearErrors,
+    formState: { errors, isSubmitting: busy },
+  } = useForm<z.infer<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: '', token: '' },
+  })
   useEffect(() => {
     const client = supabase
     if (!client) return
@@ -59,17 +99,17 @@ export function Connected() {
     const result = await supabase?.auth.signOut({ scope: 'local' })
     if (result?.error) {
       setMessage('Não foi possível sair. Tente novamente.')
+      setMessageError(true)
       return
     }
     setSent(false)
-    setToken('')
+    setValue('token', '')
     setMessage('')
   }
-  async function submit(event: FormEvent) {
-    event.preventDefault()
+  async function submit({ email, token }: z.infer<typeof schema>) {
     if (!supabase) return
-    setBusy(true)
     setMessage('')
+    setMessageError(false)
     try {
       const result = sent
         ? await supabase.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'email' })
@@ -83,97 +123,199 @@ export function Connected() {
         setMessage('Se o e-mail tiver acesso, você receberá o código. Confira também o spam.')
       } else {
         setSent(false)
-        setToken('')
+        setValue('token', '')
       }
     } catch {
+      setMessageError(true)
       setMessage(
         'Não foi possível concluir o acesso. Confira os dados ou tente novamente em alguns minutos.',
       )
-    } finally {
-      setBusy(false)
     }
   }
   const access = loaded?.id === userId ? loaded : undefined
   const profile = access?.profile
   if (supabase && profile)
     return (
-      <Operation
-        key={profile.id}
-        client={supabase}
-        profile={profile}
-        logout={() => void logout()}
-      />
+      <Suspense
+        fallback={
+          <main
+            className="mx-auto w-full max-w-5xl space-y-4 px-4 py-8"
+            role="status"
+            aria-label="Carregando a operação"
+          >
+            <Skeleton className="h-12 w-64 max-w-full" />
+            <Skeleton className="h-32" />
+            <Skeleton className="h-24" />
+          </main>
+        }
+      >
+        <Operation
+          key={profile.id}
+          client={supabase}
+          profile={profile}
+          logout={() => void logout()}
+        />
+      </Suspense>
     )
+  const highlights = [
+    { icon: Wallet, text: 'Carteira individual e recarga por Pix' },
+    { icon: QrCode, text: 'Compras com a carteirinha do aluno' },
+    { icon: ShoppingBag, text: 'Histórico de consumo e pedidos antecipados' },
+  ]
   return (
-    <main className="access-page">
-      <div className="access-brand">
-        <SchoolMark />
-        <span>Cantina Educa</span>
-      </div>
-      <div className="access-card">
-        <ShieldCheck size={32} />
-        <h1>{userId ? 'Seu acesso à cantina' : 'Bom ter você por aqui.'}</h1>
-        {configurationError ? (
-          <p role="alert">{configurationError}</p>
-        ) : userId === undefined ? (
-          <p role="status">Conferindo sua sessão…</p>
-        ) : userId ? (
-          <>
-            <p role={access?.error ? 'alert' : 'status'}>
-              {access?.error ?? 'Validando seu acesso com a escola.'}
+    <main className="flex min-h-dvh flex-col bg-background lg:flex-row">
+      <aside className="surface-grid hidden bg-gradient-to-br from-primary via-primary to-brand p-10 text-primary-foreground lg:flex lg:w-[46%] lg:flex-col lg:justify-between">
+        <SchoolMark className="w-full justify-center [&>img]:size-16" />
+        <div className="max-w-md space-y-6">
+          <h2 className="text-3xl font-bold leading-tight tracking-tight text-primary-foreground">
+            Cantina Educa
+          </h2>
+          <p className="text-primary-foreground/90">Sua cantina escolar em um só lugar.</p>
+          <ul className="space-y-3">
+            {highlights.map(({ icon: Icon, text }) => (
+              <li className="flex items-center gap-3 text-sm" key={text}>
+                <span className="flex size-9 items-center justify-center rounded-lg bg-white/15">
+                  <Icon className="size-4" aria-hidden />
+                </span>
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-xs text-primary-foreground/85">Educa Baby e Kids</p>
+      </aside>
+      <div className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
+        <div className="w-full max-w-md space-y-6">
+          <div className="space-y-3 lg:hidden">
+            <SchoolMark className="w-full justify-center" />
+            <p className="text-center text-xl font-bold text-foreground">Cantina Educa</p>
+            <p className="text-center text-sm text-muted-foreground">
+              Acesso de responsáveis e equipe da escola
             </p>
-            <button className="button secondary" onClick={() => void logout()}>
-              <LogOut size={17} /> Sair
-            </button>
-          </>
-        ) : (
-          <form onSubmit={submit}>
-            <p>Use o e-mail que a escola validou no seu cadastro.</p>
-            <label>
-              E-mail
-              <input
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                disabled={sent}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </label>
-            {sent && (
-              <label>
-                Código recebido
-                <input
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6,10}"
-                  required
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                />
-              </label>
-            )}
-            <button className="button primary" disabled={busy}>
-              <Mail size={17} />
-              {busy ? 'Aguarde…' : sent ? 'Entrar' : 'Receber código de acesso'}
-            </button>
-            {sent && (
-              <button
-                type="button"
-                className="text-button"
-                onClick={() => {
-                  setSent(false)
-                  setToken('')
-                }}
-              >
-                Usar outro e-mail
-              </button>
-            )}
-          </form>
-        )}
-        <p className="form-message" role="status">
-          {message}
-        </p>
+          </div>
+          <Card>
+            <CardHeader>
+              <span className="flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                <ShieldCheck className="size-5" aria-hidden />
+              </span>
+              <h1 className="text-xl font-semibold tracking-tight">
+                {userId ? 'Seu acesso à cantina' : sent ? 'Digite o código' : 'Acesse a cantina'}
+              </h1>
+              <CardDescription>
+                {sent
+                  ? 'Use o código que chegou ao seu e-mail.'
+                  : 'Use o e-mail validado pela escola para acessar.'}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {configurationError ? (
+                <Alert variant="destructive">
+                  <Info aria-hidden />
+                  <AlertDescription>{configurationError}</AlertDescription>
+                </Alert>
+              ) : userId === undefined ? (
+                <div role="status" aria-label="Conferindo sua sessão" className="space-y-3">
+                  <Skeleton className="h-11" />
+                  <Skeleton className="h-11" />
+                </div>
+              ) : userId ? (
+                <div className="space-y-4">
+                  <Alert variant={access?.error ? 'destructive' : 'info'}>
+                    <Info aria-hidden />
+                    <AlertDescription>
+                      {access?.error ?? 'Validando seu acesso com a escola.'}
+                    </AlertDescription>
+                  </Alert>
+                  <Button variant="outline" className="w-full" onClick={() => void logout()}>
+                    <LogOut aria-hidden /> Sair
+                  </Button>
+                </div>
+              ) : (
+                <form className="space-y-5" noValidate onSubmit={handleSubmit(submit)}>
+                  <div className="space-y-2">
+                    <Label htmlFor="access-email">E-mail</Label>
+                    <div className="relative">
+                      <Mail
+                        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden
+                      />
+                      <Input
+                        id="access-email"
+                        {...register('email')}
+                        type="email"
+                        autoComplete="email"
+                        readOnly={sent}
+                        placeholder="nome@email.com"
+                        className="pl-9 read-only:bg-muted"
+                        aria-invalid={!!errors.email}
+                        aria-describedby={errors.email ? 'email-error' : undefined}
+                      />
+                    </div>
+                    {errors.email && (
+                      <p id="email-error" className="text-sm text-destructive" role="alert">
+                        {errors.email.message}
+                      </p>
+                    )}
+                  </div>
+                  {sent && (
+                    <div className="space-y-2">
+                      <Label htmlFor="access-code">Código recebido</Label>
+                      <Input
+                        id="access-code"
+                        {...register('token')}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={10}
+                        placeholder="Cole ou digite o código"
+                        className="text-center text-2xl font-bold tracking-[.15em] tabular-nums"
+                        aria-invalid={!!errors.token}
+                        aria-describedby={errors.token ? 'token-error' : undefined}
+                        autoFocus
+                      />
+                      {errors.token && (
+                        <p id="token-error" className="text-sm text-destructive" role="alert">
+                          {errors.token.message}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {message && (
+                    <Alert variant={messageError ? 'destructive' : 'info'}>
+                      <Info aria-hidden />
+                      <AlertDescription>{message}</AlertDescription>
+                    </Alert>
+                  )}
+                  <Button type="submit" size="lg" className="w-full" disabled={busy}>
+                    {busy && <Loader2 className="animate-spin" aria-hidden />}
+                    {busy ? 'Aguarde…' : sent ? 'Entrar' : 'Receber código de acesso'}
+                    {!busy && <ArrowRight aria-hidden />}
+                  </Button>
+                  {sent && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="w-full"
+                      disabled={busy}
+                      onClick={() => {
+                        setSent(false)
+                        setValue('token', '')
+                        clearErrors()
+                        setMessage('')
+                      }}
+                    >
+                      <ArrowLeft aria-hidden /> Usar outro e-mail
+                    </Button>
+                  )}
+                </form>
+              )}
+              {userId && message && (
+                <Alert variant="destructive" className="mt-4">
+                  <AlertDescription>{message}</AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </main>
   )

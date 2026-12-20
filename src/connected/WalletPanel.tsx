@@ -1,12 +1,27 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { FieldError } from '@/components/ui/field-error'
 import { History, LockKeyhole, Wallet } from 'lucide-react'
 import { credit, reais } from '../domain/rules'
 import type { Tables } from '../lib/database.types'
 import { loadPurchaseHistory, type CantinaClient, type Order, type Product } from './repository'
 import { readRetryKey } from './retry'
 import { PixTopup } from './PixTopup'
+import { WalletControls } from './WalletControls'
+import { FeedbackNotice } from '../components/FeedbackNotice'
 
 type Cursor = Pick<Order, 'created_at' | 'id'>
+const testCreditSchema = z.object({
+  amount: z
+    .number({ error: 'Informe o valor.' })
+    .int('Informe um valor inteiro.')
+    .min(10, 'O mínimo são 10 créditos.')
+    .max(200, 'O máximo são 200 créditos.'),
+})
 
 type Props = {
   client: CantinaClient
@@ -39,11 +54,18 @@ export function WalletPanel({
   }>()
   const [historyRetry, setHistoryRetry] = useState(0)
   const [recarga, setRecarga] = useState(false)
-  const [amount, setAmount] = useState('20')
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<z.infer<typeof testCreditSchema>>({
+    resolver: zodResolver(testCreditSchema),
+    defaultValues: { amount: 20 },
+  })
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
-  const [policy, setPolicy] = useState<{ limit: string; blocked: string[] }>()
+  const [policy, setPolicy] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -85,10 +107,8 @@ export function WalletPanel({
     )
   }
 
-  function addCredit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function addCredit({ amount: value }: z.infer<typeof testCreditSchema>) {
     if (!wallet?.test_topups_enabled) return
-    const value = Number(amount)
     if (!Number.isInteger(value) || value < 10 || value > 200) return
     const storageKey = `cantina:test-topup:${userId}:${studentId}`
     void updateWallet(async () => {
@@ -126,15 +146,16 @@ export function WalletPanel({
           </div>
           <div className="connected-account-actions">
             {wallet.test_topups_enabled && (
-              <button
-                className="button primary"
+              <Button
+                variant="default"
+                className="button"
                 aria-expanded={recarga}
                 aria-controls="test-topup"
                 disabled={busy}
                 onClick={() => setRecarga(!recarga)}
               >
                 Adicionar saldo de teste
-              </button>
+              </Button>
             )}
             <PixTopup
               client={client}
@@ -143,105 +164,64 @@ export function WalletPanel({
               test={wallet.test_topups_enabled}
               reload={reload}
             />
-            <button className="button secondary" disabled={busy} onClick={changeBlock}>
+            <Button variant="outline" className="button" disabled={busy} onClick={changeBlock}>
               <LockKeyhole size={16} aria-hidden="true" />
               {wallet.guardian_blocked ? 'Desbloquear compras' : 'Bloquear compras'}
-            </button>
-            <button
-              className="button secondary"
+            </Button>
+            <Button
+              variant="outline"
+              className="button"
               disabled={busy}
-              onClick={() =>
-                setPolicy(
-                  policy
-                    ? undefined
-                    : {
-                        limit:
-                          wallet.daily_limit_cents === null
-                            ? ''
-                            : String(wallet.daily_limit_cents / 100),
-                        blocked: restrictedIds,
-                      },
-                )
-              }
+              onClick={() => setPolicy(!policy)}
             >
               Limite e produtos permitidos
-            </button>
+            </Button>
             {policy && (
-              <form
-                className="connected-topup"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void updateWallet(
+              <WalletControls
+                dailyLimit={wallet.daily_limit_cents}
+                restrictedIds={restrictedIds}
+                products={products}
+                busy={busy}
+                save={(limit, blocked) =>
+                  updateWallet(
                     () =>
                       client.rpc('set_student_policy', {
                         p_student_id: studentId,
-                        p_daily_limit_cents:
-                          policy.limit === '' ? null : Math.round(Number(policy.limit) * 100),
-                        p_blocked_products: policy.blocked,
+                        p_daily_limit_cents: limit,
+                        p_blocked_products: blocked,
                       }),
                     'Limite e restrições atualizados.',
                   )
-                }}
-              >
-                <label>
-                  Limite diário em reais (vazio = sem limite)
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    max="1000000"
-                    value={policy.limit}
-                    onChange={(e) => setPolicy({ ...policy, limit: e.target.value })}
-                  />
-                </label>
-                <p className="muted">Marque os produtos que deseja bloquear.</p>
-                {products.map((p) => (
-                  <label className="wallet-restriction" key={p.id}>
-                    <input
-                      type="checkbox"
-                      checked={policy.blocked.includes(p.id)}
-                      onChange={(e) =>
-                        setPolicy({
-                          ...policy,
-                          blocked: e.target.checked
-                            ? [...policy.blocked, p.id]
-                            : policy.blocked.filter((id) => id !== p.id),
-                        })
-                      }
-                    />
-                    {p.name}
-                  </label>
-                ))}
-                <button className="button primary" disabled={busy}>
-                  Salvar controles
-                </button>
-              </form>
+                }
+              />
             )}
             {wallet.blocked && <p className="muted">A cantina está conferindo esta carteira.</p>}
             {wallet.test_topups_enabled && (
               <form
                 id="test-topup"
                 className="connected-topup"
-                onSubmit={addCredit}
+                noValidate
+                onSubmit={(event) => void handleSubmit(addCredit)(event)}
                 hidden={!recarga}
               >
                 <label>
                   Valor em créditos de teste
-                  <input
+                  <Input
                     type="number"
                     min="10"
                     max="200"
                     step="1"
                     inputMode="numeric"
-                    required
-                    value={amount}
-                    disabled={busy}
-                    onChange={(event) => setAmount(event.target.value)}
+                    {...register('amount', { valueAsNumber: true })}
+                    readOnly={busy}
+                    aria-invalid={!!errors.amount}
+                    aria-describedby={errors.amount ? 'test-amount-error' : undefined}
                   />
+                  <FieldError id="test-amount-error" message={errors.amount?.message} />
                 </label>
-                <button className="button primary" disabled={busy}>
+                <Button variant="default" className="button" disabled={busy}>
                   Confirmar recarga de teste
-                </button>
+                </Button>
               </form>
             )}
           </div>
@@ -249,14 +229,7 @@ export function WalletPanel({
       ) : (
         <p className="connected-empty">Carteira indisponível para este aluno.</p>
       )}
-      {notice && (
-        <p
-          className={notice.error ? 'connected-error' : 'connected-success'}
-          role={notice.error ? 'alert' : 'status'}
-        >
-          {notice.text}
-        </p>
-      )}
+      {notice && <FeedbackNotice {...notice} />}
       <WalletStatement client={client} studentId={studentId} revision={wallet?.balance_cents} />
       <section className="connected-section" aria-labelledby="purchase-history">
         <div className="connected-section-title">
@@ -268,9 +241,13 @@ export function WalletPanel({
         ) : !page ? (
           <div className="connected-error" role="alert">
             Não foi possível carregar o histórico.{' '}
-            <button className="button secondary" onClick={() => setHistoryRetry(historyRetry + 1)}>
+            <Button
+              variant="outline"
+              className="button"
+              onClick={() => setHistoryRetry(historyRetry + 1)}
+            >
               Tentar novamente
-            </button>
+            </Button>
           </div>
         ) : page.orders.length ? (
           <div className="orders-grid">{page.orders.map(renderOrder)}</div>
@@ -280,17 +257,22 @@ export function WalletPanel({
         {(cursor || page?.hasMore) && (
           <div className="connected-history-pagination">
             {cursor && (
-              <button className="button secondary" onClick={() => setCursors(cursors.slice(0, -1))}>
+              <Button
+                variant="outline"
+                className="button"
+                onClick={() => setCursors(cursors.slice(0, -1))}
+              >
                 Compras mais recentes
-              </button>
+              </Button>
             )}
             {page?.hasMore && lastOrder && (
-              <button
-                className="button secondary"
+              <Button
+                variant="outline"
+                className="button"
                 onClick={() => setCursors([...cursors, lastOrder])}
               >
                 Compras anteriores
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -368,16 +350,16 @@ function WalletStatement({
           ))}
         </ul>
       )}
-      <div className="admin-actions">
+      <div className="connected-history-pagination">
         {page > 0 && (
-          <button className="button secondary" onClick={() => setPage(page - 1)}>
+          <Button variant="outline" className="button" onClick={() => setPage(page - 1)}>
             Mais recentes
-          </button>
+          </Button>
         )}
         {(entries?.length ?? 0) > 20 && (
-          <button className="button secondary" onClick={() => setPage(page + 1)}>
+          <Button variant="outline" className="button" onClick={() => setPage(page + 1)}>
             Mais antigos
-          </button>
+          </Button>
         )}
       </div>
     </section>

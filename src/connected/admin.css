@@ -28,7 +28,8 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 14px;
-  background: white;
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-soft);
   min-width: 0;
   display: grid;
   gap: 12px;
@@ -49,25 +50,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.admin-metrics article {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 12px;
-  overflow-wrap: anywhere;
-}
-.admin-metrics strong {
-  color: var(--navy);
-  display: block;
-  font-size: clamp(1.12rem, 4vw, 1.6rem);
-  margin-top: 6px;
-}
 .admin-form {
   display: grid;
   grid-template-columns: 1fr;
   gap: 12px;
   padding: 12px;
-  background: #f4f8fc;
+  background: hsl(var(--muted) / 0.45);
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
@@ -113,7 +101,7 @@
 }
 .admin-row p,
 .admin-row small {
-  color: var(--muted);
+  color: hsl(var(--muted-foreground));
   font-size: 13px;
   line-height: 1.4;
 }
@@ -131,10 +119,11 @@
 .admin-card-output {
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: white;
+  background: hsl(var(--card));
   padding: 14px;
   display: grid;
   gap: 12px;
+  box-shadow: var(--shadow-soft);
 }
 .card-print-sheet {
   display: grid;
@@ -142,13 +131,13 @@
   gap: 12px;
 }
 .admin-student-card {
-  border: 1px solid #c7d6e4;
+  border: 1px solid hsl(var(--border));
   border-radius: 12px;
   padding: 12px;
-  background: white;
+  background: hsl(var(--card));
   text-align: center;
   break-inside: avoid;
-  color: #163454;
+  color: hsl(var(--foreground));
   display: grid;
   justify-items: center;
   gap: 5px;
@@ -168,7 +157,7 @@
 .admin-qr {
   width: 160px;
   height: 160px;
-  background: white;
+  background: hsl(var(--card));
 }
 .admin-qr svg {
   width: 100%;
@@ -191,10 +180,13 @@
     margin: 9mm;
   }
   body:has(.card-print-sheet) .connected-topbar,
+  body:has(.card-print-sheet) .admin-sidebar,
   body:has(.card-print-sheet) .connected-heading,
   body:has(.card-print-sheet) .connected-tabs,
   body:has(.card-print-sheet) .admin-nav,
   body:has(.card-print-sheet) .admin-fieldset,
+  body:has(.card-print-sheet) .admin-panel > [role='alert'],
+  body:has(.card-print-sheet) .admin-panel > [role='status'],
   body:has(.card-print-sheet) .admin-card-output > :not(.card-print-sheet),
   body:has(.card-print-sheet) .connected-error,
   body:has(.card-print-sheet) .connected-success {
@@ -210,6 +202,7 @@
     max-width: none;
   }
   body:has(.card-print-sheet) .connected-operation {
+    display: block;
     min-height: 0;
   }
   .card-print-sheet {

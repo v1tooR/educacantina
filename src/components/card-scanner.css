@@ -1,8 +1,9 @@
 .card-scanner {
   padding: clamp(16px, 3vw, 28px);
-  background: white;
+  background: hsl(var(--card));
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
   margin-top: 14px;
 }
 
@@ -14,7 +15,7 @@
   margin-bottom: 10px;
   border-radius: 12px;
   color: var(--navy);
-  background: #e7f0fb;
+  background: hsl(var(--accent));
 }
 
 .card-scanner-controls {

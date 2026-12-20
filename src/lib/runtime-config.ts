@@ -27,3 +27,16 @@ export function runtimeConfig(
   }
   return { mode: 'connected' as const, error: null, url, key }
 }
+
+export function schoolAccessRequested(search: string, hash: string, testAccess?: string) {
+  if (testAccess?.trim().toLowerCase() === 'false') return true
+  const params = new URLSearchParams(search)
+  const fragment = new URLSearchParams(hash.replace(/^#/, ''))
+  return (
+    params.get('acesso') === 'escola' ||
+    params.has('code') ||
+    params.has('error_code') ||
+    fragment.has('access_token') ||
+    fragment.has('error_code')
+  )
+}

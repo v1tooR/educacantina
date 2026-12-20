@@ -5,6 +5,17 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
+const profileLabels = {
+  guardian: 'Responsável',
+  cashier: 'Balcão',
+  kitchen: 'Cozinha',
+  admin: 'Administração',
+}
+async function switchProfile(page, role) {
+  await page.getByRole('button', { name: 'Trocar perfil', exact: true }).click()
+  await page.getByRole('button', { name: profileLabels[role], exact: true }).click()
+}
+
 const server = spawn(
   process.execPath,
   [
@@ -60,6 +71,20 @@ try {
     if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`)
   })
   await page.goto(base)
+  await page.getByRole('heading', { name: 'Escolha um perfil' }).waitFor()
+  assert.equal(await page.getByRole('textbox').count(), 0)
+  for (const label of Object.values(profileLabels))
+    await page.getByRole('button', { name: label, exact: true }).waitFor()
+  const entryAccessibility = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    .analyze()
+  assert.deepEqual(
+    entryAccessibility.violations.map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target) })),
+    [],
+  )
+  await mkdir('output/screenshots', { recursive: true })
+  await page.screenshot({ path: 'output/screenshots/perfis-teste-desktop.png', fullPage: true })
+  await page.getByRole('button', { name: 'Responsável', exact: true }).click()
   await page.getByRole('heading', { name: 'Olá, Juliana.' }).waitFor()
   console.log('Validando pedido e preparo…')
   await page.evaluate(() => document.fonts.ready)
@@ -80,16 +105,16 @@ try {
   await page.getByRole('button', { name: 'Confirmar pedido', exact: true }).click()
   await page.getByRole('heading', { name: 'Meus pedidos', exact: true }).waitFor()
   assert.match(await page.locator('.order-card').innerText(), /11 créditos/)
-  await page.getByLabel('Explorar como', { exact: true }).selectOption('kitchen')
+  await switchProfile(page, 'kitchen')
   await page.getByRole('button', { name: 'Começar preparo', exact: true }).click()
   await page.getByRole('button', { name: 'Marcar como pronto', exact: true }).click()
   await page.screenshot({ path: 'output/screenshots/cozinha-desktop.png', fullPage: true })
-  await page.getByLabel('Explorar como', { exact: true }).selectOption('cashier')
+  await switchProfile(page, 'cashier')
   console.log('Validando entrega…')
   await page.getByRole('button', { name: 'Retiradas', exact: true }).click()
   await page.getByRole('button', { name: 'Confirmar entrega', exact: true }).click()
   assert.match(await page.locator('.order-card').innerText(), /Entregue/)
-  await page.getByLabel('Explorar como', { exact: true }).selectOption('guardian')
+  await switchProfile(page, 'guardian')
   console.log('Validando controles e saldo…')
   assert.match(await page.locator('.balance').innerText(), /69/)
   await page.getByRole('button', { name: 'Controle de consumo', exact: true }).click()
@@ -103,16 +128,20 @@ try {
   await page
     .getByRole('button', { name: 'Selecionar Alice Oliveira, 1º ano A', exact: true })
     .click()
-  await page.getByRole('button', { name: 'Adicionar Sanduíche de presunto e queijo', exact: true }).click()
-  await page.getByRole('button', { name: 'Adicionar Sanduíche de presunto e queijo', exact: true }).click()
+  await page
+    .getByRole('button', { name: 'Adicionar Sanduíche de presunto e queijo', exact: true })
+    .click()
+  await page
+    .getByRole('button', { name: 'Adicionar Sanduíche de presunto e queijo', exact: true })
+    .click()
   await page.getByRole('button', { name: 'Escolher horário', exact: true }).click()
   await page.getByRole('button', { name: 'Confirmar pedido', exact: true }).click()
   assert.match(await page.getByRole('alert').innerText(), /Saldo insuficiente/)
   await page.getByRole('button', { name: 'Fechar', exact: true }).click()
-  await page.getByLabel('Explorar como', { exact: true }).selectOption('admin')
+  await switchProfile(page, 'admin')
   console.log('Validando painéis e mobile…')
   await page.screenshot({ path: 'output/screenshots/administracao-desktop.png', fullPage: true })
-  await page.getByLabel('Explorar como', { exact: true }).selectOption('cashier')
+  await switchProfile(page, 'cashier')
   assert.equal(
     await page.getByRole('button', { name: 'Adicionar Suco de laranja', exact: true }).count(),
     0,
@@ -124,19 +153,19 @@ try {
   await page.getByRole('button', { name: 'Confirmar e descontar', exact: true }).click()
   await page.getByRole('heading', { name: 'Ler carteirinha', exact: true }).waitFor()
   await page.screenshot({ path: 'output/screenshots/balcao-desktop.png', fullPage: true })
-  await page.getByLabel('Explorar como', { exact: true }).selectOption('guardian')
+  await switchProfile(page, 'guardian')
   await page
     .getByRole('button', { name: 'Selecionar Théo Oliveira, Maternal II', exact: true })
     .click()
   assert.match(await page.locator('.balance').innerText(), /63/)
   await page.getByRole('button', { name: 'Bloquear compras', exact: true }).click()
-  await page.getByLabel('Explorar como', { exact: true }).selectOption('cashier')
+  await switchProfile(page, 'cashier')
   await page.getByRole('button', { name: 'Usar carteirinha de teste', exact: true }).click()
   await page.getByText('As compras deste aluno estão bloqueadas.', { exact: true }).waitFor()
   assert.ok(
     await page.getByRole('button', { name: 'Adicionar Suco de laranja', exact: true }).isDisabled(),
   )
-  await page.getByLabel('Explorar como', { exact: true }).selectOption('guardian')
+  await switchProfile(page, 'guardian')
   await page.getByRole('button', { name: 'Desbloquear compras', exact: true }).click()
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
@@ -163,11 +192,11 @@ try {
     await page.keyboard.press('Escape')
     await review.waitFor({ state: 'hidden' })
     await page.getByRole('button', { name: 'Remover Suco de laranja', exact: true }).click()
-    await page.getByLabel('Explorar como', { exact: true }).selectOption('kitchen')
+    await switchProfile(page, 'kitchen')
     await page.getByRole('button', { name: /Em preparo/ }).click()
     assert.ok(await page.locator('.column-preparing').isVisible())
     assert.equal(await page.locator('.column-confirmed').isVisible(), false)
-    await page.getByLabel('Explorar como', { exact: true }).selectOption('guardian')
+    await switchProfile(page, 'guardian')
   }
   assert.deepEqual(pageErrors, [], 'Sem erros JS no navegador')
   assert.deepEqual(failedRequests, [], 'Sem assets quebrados')

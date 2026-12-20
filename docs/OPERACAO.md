@@ -4,7 +4,7 @@
 
 Sem variáveis de ambiente, o desenvolvimento inicia em modo de demonstração. Os dados ficam em memória e cada aba tem sua própria sessão de teste.
 
-`.env.local` é ignorado pelo Git. Para validação sem login e com dados fictícios, defina `VITE_APP_MODE=demo` na hospedagem. Para conectar ao Supabase e voltar ao acesso por código, defina `VITE_APP_MODE=connected`, `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` e gere outro build. Build sem modo explícito exibe configuração.
+`.env.local` é ignorado pelo Git. A entrada de validação do cliente permite escolher um perfil fictício com um toque. Em `VITE_APP_MODE=connected` com `VITE_TEST_ACCESS=true` (padrão temporário), o acesso escolar continua disponível pelo link **Área restrita da escola** (`?acesso=escola`). Para voltar ao login escolar na página inicial, defina `VITE_TEST_ACCESS=false` na hospedagem e gere outro build. `VITE_APP_MODE=demo` oferece apenas os perfis de demonstração. Build sem modo explícito exibe configuração.
 
 Na hospedagem estática, publicar apenas `dist/`, com HTTPS. `.htaccess` atende Apache compatível; `_headers` atende provedores que suportem esse formato. Eles não se aplicam automaticamente ao Vite ou a todos os servidores. Validar os headers no domínio final; acrescentar uma CSP com `connect-src` limitado à instância Supabase/Realtime e `img-src` ao Storage homologado antes da operação real.
 
@@ -42,7 +42,7 @@ No perfil administrativo, use **Gestão → Acessos** para conferir os pendentes
 
 ## Jornada de homologação
 
-1. Abra `http://127.0.0.1:5174` em três perfis distintos do navegador. Em cada um, use o e-mail provisionado para o papel e o código recebido.
+1. Abra `http://127.0.0.1:5174/?acesso=escola` em três perfis distintos do navegador. Em cada um, use o e-mail provisionado para o papel e o código recebido. Para explorar a demonstração sem código, use a página inicial e os quatro perfis de teste.
 2. Como responsável, selecione **Aluno de Homologação** em **Carteira e compras** e use **Adicionar saldo de teste**. A recarga é habilitada por carteira pelo administrador do banco e usa créditos fictícios.
 3. Em **Venda no balcão**, use **Abrir câmera** e aponte para o QR da carteirinha de homologação. Você também pode usar **Ler QR pela foto**. Confira o nome, adicione os itens e use **Confirmar e descontar**. Confira o débito e os itens em **Histórico de compras** no portal do responsável.
 4. Use **Bloquear compras** no portal e confirme que uma nova venda fica indisponível no balcão. Use **Desbloquear compras** para liberar novamente. Bloqueios financeiros continuam sob controle da cantina.

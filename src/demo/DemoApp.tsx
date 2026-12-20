@@ -1,4 +1,18 @@
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
+import { OrderStatusBadge } from '@/components/OrderStatusBadge'
+import { MetricCard } from '@/components/ui/metric-card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { toast as notification } from 'sonner'
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -26,7 +40,6 @@ import {
   Users,
   UtensilsCrossed,
   Wallet,
-  X,
 } from 'lucide-react'
 import { createDemo } from './seed'
 import {
@@ -52,6 +65,7 @@ import { CardScanner } from '../components/CardScanner'
 import { ProductionBoard } from '../components/ProductionBoard'
 import { SchoolMark } from '../components/SchoolMark'
 import testCard from './carteirinha-demo.png'
+import { TestProfilePicker, testProfiles } from './TestProfilePicker'
 
 const menuPhotos: Record<string, string> = {
   bread: '/menu/pao-de-queijo.jpg',
@@ -82,16 +96,10 @@ const views = {
     { id: 'pos', label: 'Ponto de venda', icon: Store },
   ],
 } as const
-const roleLabels: Record<Role, string> = {
-  guardian: 'Responsável',
-  cashier: 'Balcão',
-  kitchen: 'Cozinha',
-  admin: 'Administração',
-}
-
-export function DemoApp() {
+export function DemoApp({ schoolAccessUrl }: { schoolAccessUrl?: string }) {
   const [state, setState] = useState<CantinaState>(() => createDemo())
   const current = useRef(state)
+  const [showProfiles, setShowProfiles] = useState(true)
   const [role, setRole] = useState<Role>('guardian')
   const [view, setView] = useState<View>('home')
   const [familyStudentId, setFamilyStudentId] = useState('theo')
@@ -102,7 +110,6 @@ export function DemoApp() {
   const [modal, setModal] = useState<'topup' | 'checkout' | 'help' | 'alerts' | null>(null)
   const [topupAmount, setTopupAmount] = useState(5000)
   const [slotId, setSlotId] = useState('morning')
-  const [toast, setToast] = useState('')
   const [error, setError] = useState('')
   const requestKey = useRef(crypto.randomUUID())
   const studentId = (view === 'pos' ? scannedStudentId : familyStudentId) ?? familyStudentId
@@ -116,12 +123,8 @@ export function DemoApp() {
   const visibleOrders = role === 'guardian' ? studentOrders : state.orders
   const today = schoolDate()
   const nextOrders = studentOrders.filter((o) => !['cancelled', 'delivered'].includes(o.status))
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
   function notify(message: string) {
-    setToast(message)
-    if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => setToast(''), 5000)
+    notification.success(message)
   }
   function mutate(fn: (s: CantinaState) => CantinaState): boolean {
     try {
@@ -133,7 +136,7 @@ export function DemoApp() {
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Não foi possível concluir.'
       setError(message)
-      notify(message)
+      notification.error(message)
       return false
     }
   }
@@ -147,8 +150,10 @@ export function DemoApp() {
   function chooseRole(next: Role) {
     setRole(next)
     navigate(views[next][0].id)
-    setCart({})
+    resetCard()
     requestKey.current = crypto.randomUUID()
+    setShowProfiles(false)
+    window.scrollTo(0, 0)
   }
   function chooseStudent(next: string) {
     setFamilyStudentId(next)
@@ -247,7 +252,7 @@ export function DemoApp() {
       .trim()
       .replace(',', '.')
     if (!/^\d{1,5}(\.\d{1,2})?$/.test(text)) {
-      notify('Informe um limite válido, com até duas casas decimais.')
+      notification.error('Informe um limite válido, com até duas casas decimais.')
       return
     }
     const value = Math.round(Number(text) * 100)
@@ -286,7 +291,7 @@ export function DemoApp() {
           </div>
           <label className="search">
             <Search size={17} />
-            <input
+            <Input
               aria-label="Buscar produto"
               placeholder="Buscar no cardápio"
               type="search"
@@ -356,7 +361,12 @@ export function DemoApp() {
           })}
         </div>
         <p className="muted">
-          <a href="/menu/creditos.txt" target="_blank" rel="noreferrer">
+          <a
+            className="text-primary underline underline-offset-4"
+            href="/menu/creditos.txt"
+            target="_blank"
+            rel="noreferrer"
+          >
             Créditos das fotos ilustrativas
           </a>
         </p>
@@ -365,7 +375,9 @@ export function DemoApp() {
             <Search />
             <h3>Nenhum produto encontrado</h3>
             <p>Tente outro nome ou escolha outra categoria.</p>
-            <button
+            <Button
+              variant="link"
+              size="sm"
               className="text-button"
               onClick={() => {
                 setQuery('')
@@ -373,7 +385,7 @@ export function DemoApp() {
               }}
             >
               Ver todo o cardápio
-            </button>
+            </Button>
           </div>
         )}
       </>
@@ -385,10 +397,7 @@ export function DemoApp() {
       <article key={order.id} className="order-card">
         <div className="order-top">
           <strong>#{order.code}</strong>
-          <span className={`status status-${order.status}`}>
-            <span />
-            {statusLabel[order.status]}
-          </span>
+          <OrderStatusBadge status={order.status} />
         </div>
         <h3>{owner.name}</h3>
         <p className="muted">
@@ -413,30 +422,43 @@ export function DemoApp() {
         </div>
         {(role === 'kitchen' || role === 'admin') &&
           ['confirmed', 'preparing'].includes(order.status) && (
-            <button
-              className="button primary full"
+            <Button
+              variant="default"
+              className="button full"
               onClick={() =>
                 changeStatus(order, order.status === 'confirmed' ? 'preparing' : 'ready')
               }
             >
               {order.status === 'confirmed' ? <Flame size={16} /> : <Check size={16} />}
               {order.status === 'confirmed' ? 'Começar preparo' : 'Marcar como pronto'}
-            </button>
+            </Button>
           )}
         {(role === 'cashier' || role === 'admin') && order.status === 'ready' && (
-          <button className="button primary full" onClick={() => changeStatus(order, 'delivered')}>
+          <Button
+            variant="default"
+            className="button full"
+            onClick={() => changeStatus(order, 'delivered')}
+          >
             <CheckCircle2 size={17} />
             Confirmar entrega
-          </button>
+          </Button>
         )}
         {role === 'admin' && order.status === 'confirmed' && (
-          <button className="text-button danger" onClick={() => changeStatus(order, 'cancelled')}>
+          <Button
+            variant="link"
+            size="sm"
+            className="text-button danger"
+            onClick={() => changeStatus(order, 'cancelled')}
+          >
             Cancelar e devolver créditos
-          </button>
+          </Button>
         )}
       </article>
     )
   }
+
+  if (showProfiles)
+    return <TestProfilePicker onSelect={chooseRole} schoolAccessUrl={schoolAccessUrl} />
 
   return (
     <div className="app-shell">
@@ -506,8 +528,8 @@ export function DemoApp() {
                     : 'AD'}
             </span>
             <div>
-              <strong>{role === 'guardian' ? 'Juliana Oliveira' : roleLabels[role]}</strong>
-              <span>{role === 'guardian' ? 'Conta da família' : 'Equipe da cantina'}</span>
+              <strong>{role === 'guardian' ? 'Juliana Oliveira' : testProfiles[role].label}</strong>
+              <span>{testProfiles[role].email}</span>
             </div>
           </div>
         </div>
@@ -516,22 +538,20 @@ export function DemoApp() {
         <div className="demo-banner">
           <span>
             <span className="demo-dot" />
-            Demonstração com dados fictícios
+            {testProfiles[role].label} · Modo de teste
           </span>
-          <label>
-            <span>Explorar como</span>
-            <select
-              aria-label="Explorar como"
-              value={role}
-              onChange={(e) => chooseRole(e.target.value as Role)}
-            >
-              {Object.entries(roleLabels).map(([id, text]) => (
-                <option value={id} key={id}>
-                  {text}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 shrink-0 px-3"
+            onClick={() => {
+              setModal(null)
+              setShowProfiles(true)
+              window.scrollTo(0, 0)
+            }}
+          >
+            <Users aria-hidden /> Trocar perfil
+          </Button>
         </div>
         <header className="topbar">
           <div className="demo-header-mark">
@@ -551,14 +571,16 @@ export function DemoApp() {
                 timeZone: 'America/Sao_Paulo',
               }).format(new Date())}
             </span>
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               className="icon-button notification"
               aria-label="Ver avisos"
               onClick={() => setModal('alerts')}
             >
               <Bell size={19} />
               {state.students.some((s) => s.balanceCents < 1500) && <span />}
-            </button>
+            </Button>
             <span className="avatar tiny">{role === 'guardian' ? 'J' : 'E'}</span>
           </div>
         </header>
@@ -598,13 +620,14 @@ export function DemoApp() {
               </p>
             </div>
             {role === 'guardian' && (
-              <button
-                className="button secondary desktop-action"
+              <Button
+                variant="outline"
+                className="button desktop-action"
                 onClick={() => navigate('orders')}
               >
                 <ShoppingBag size={16} />
                 Ver compras
-              </button>
+              </Button>
             )}
           </div>
 
@@ -671,13 +694,15 @@ export function DemoApp() {
                       <ShieldCheck size={19} />
                     </span>
                     <h2>Consumo de hoje</h2>
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       className="icon-button"
                       aria-label="Ajustar limite"
                       onClick={() => navigate('controls')}
                     >
                       <Settings2 size={17} />
-                    </button>
+                    </Button>
                   </div>
                   <p className="consumption-amount">
                     <strong>{credit(spentOn(state, studentId, today))}</strong>
@@ -697,13 +722,22 @@ export function DemoApp() {
                     />
                   </div>
                   <p>O limite também vale para os pedidos antecipados, na data da retirada.</p>
-                  <button className="text-button" onClick={() => navigate('controls')}>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="text-button"
+                    onClick={() => navigate('controls')}
+                  >
                     Ajustar limite e permissões <ChevronRight size={14} />
-                  </button>
-                  <button className="button secondary spending-toggle" onClick={toggleSpending}>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="button spending-toggle"
+                    onClick={toggleSpending}
+                  >
                     <ShieldCheck size={16} aria-hidden="true" />
                     {student.spendingBlocked ? 'Desbloquear compras' : 'Bloquear compras'}
-                  </button>
+                  </Button>
                 </section>
                 <section className="next-order-card">
                   <div className="section-top">
@@ -719,13 +753,15 @@ export function DemoApp() {
                         {dateLabel(nextOrders[0].date)} ·{' '}
                         {state.slots.find((s) => s.id === nextOrders[0].slotId)?.label}
                       </p>
-                      <span className={`status status-${nextOrders[0].status}`}>
-                        <span />
-                        {statusLabel[nextOrders[0].status]}
-                      </span>
-                      <button className="text-button" onClick={() => navigate('orders')}>
+                      <OrderStatusBadge status={nextOrders[0].status} />
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="text-button"
+                        onClick={() => navigate('orders')}
+                      >
                         Acompanhar pedido <ChevronRight size={14} />
-                      </button>
+                      </Button>
                     </>
                   ) : (
                     <>
@@ -734,9 +770,14 @@ export function DemoApp() {
                         Escolha o lanche e o intervalo.
                         <br />A cantina prepara antes do sinal.
                       </p>
-                      <button className="text-button" onClick={() => navigate('menu')}>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="text-button"
+                        onClick={() => navigate('menu')}
+                      >
                         Fazer primeiro pedido <ChevronRight size={14} />
-                      </button>
+                      </Button>
                     </>
                   )}
                 </section>
@@ -748,18 +789,28 @@ export function DemoApp() {
                     O saldo de {student.name.split(' ')[0]} está baixo. Recarregue para os próximos
                     lanches.
                   </span>
-                  <button className="text-button" onClick={() => setModal('topup')}>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="text-button"
+                    onClick={() => setModal('topup')}
+                  >
                     Recarregar
-                  </button>
+                  </Button>
                 </div>
               )}
               <div className="section-heading">
                 <div>
                   <h2>Compras recentes</h2>
                 </div>
-                <button className="text-button" onClick={() => navigate('orders')}>
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="text-button"
+                  onClick={() => navigate('orders')}
+                >
                   Ver todas <ChevronRight size={16} />
-                </button>
+                </Button>
               </div>
               {studentOrders.length ? (
                 <div className="orders-grid">{studentOrders.slice(0, 3).map(orderCard)}</div>
@@ -812,9 +863,9 @@ export function DemoApp() {
                   </strong>
                 </div>
               </div>
-              <button className="button secondary" onClick={resetCard}>
+              <Button variant="outline" className="button" onClick={resetCard}>
                 <ScanLine size={18} aria-hidden="true" /> Ler outra carteirinha
-              </button>
+              </Button>
               {student.spendingBlocked && (
                 <p className="notice">As compras deste aluno estão bloqueadas.</p>
               )}
@@ -834,14 +885,15 @@ export function DemoApp() {
                       ? 'Escolha um lanche e combine a retirada na cantina.'
                       : 'Faça um pedido como responsável para acompanhar a operação.'}
                   </p>
-                  <button
-                    className="button primary"
+                  <Button
+                    variant="default"
+                    className="button"
                     onClick={() =>
                       role === 'guardian' ? navigate('menu') : chooseRole('guardian')
                     }
                   >
                     Escolher um lanche
-                  </button>
+                  </Button>
                 </div>
               )}
             </>
@@ -930,7 +982,7 @@ export function DemoApp() {
               </p>
               <label className="limit-label">
                 Limite diário em créditos
-                <input
+                <Input
                   name="limit"
                   type="text"
                   inputMode="decimal"
@@ -957,15 +1009,15 @@ export function DemoApp() {
                 Esses controles auxiliam a equipe. Restrições alimentares também devem ser
                 comunicadas diretamente à cantina.
               </div>
-              <button className="button primary">
+              <Button variant="default" className="button">
                 <Check size={17} />
                 Salvar combinados
-              </button>
+              </Button>
             </form>
           )}
           {view === 'admin' && (
             <>
-              <div className="admin-stats">
+              <ul className="admin-stats">
                 {[
                   {
                     label: 'Vendas confirmadas',
@@ -990,36 +1042,30 @@ export function DemoApp() {
                     icon: Wallet,
                   },
                 ].map((m) => (
-                  <section key={m.label}>
-                    <m.icon size={21} />
-                    <p>{m.label}</p>
-                    <strong>{m.value}</strong>
-                  </section>
+                  <MetricCard key={m.label} label={m.label} value={m.value} icon={m.icon} />
                 ))}
-              </div>
+              </ul>
               <div className="admin-columns">
                 <section className="table-panel">
                   <h2>Disponibilidade do cardápio</h2>
-                  <div className="table-scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Produto</th>
-                          <th>Preço</th>
-                          <th>Em estoque</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {state.products.map((p) => (
-                          <tr key={p.id}>
-                            <td>{p.name}</td>
-                            <td>{credit(p.priceCents)} cr</td>
-                            <td>{p.stock} un.</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <Table className="whitespace-nowrap">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Produto</TableHead>
+                        <TableHead>Preço</TableHead>
+                        <TableHead>Em estoque</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {state.products.map((p) => (
+                        <TableRow key={p.id}>
+                          <TableCell>{p.name}</TableCell>
+                          <TableCell>{credit(p.priceCents)} cr</TableCell>
+                          <TableCell>{p.stock} un.</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 </section>
                 <section className="table-panel">
                   <h2>Próximos intervalos</h2>
@@ -1119,15 +1165,6 @@ export function DemoApp() {
           </button>
         </div>
       )}
-      {toast && (
-        <div className="toast" role="status">
-          <CheckCircle2 size={18} />
-          <span>{toast}</span>
-          <button aria-label="Fechar aviso" onClick={() => setToast('')}>
-            <X size={16} />
-          </button>
-        </div>
-      )}
       {modal === 'checkout' && (
         <Dialog
           title={view === 'pos' ? 'Conferir venda' : 'Quase na hora do lanche.'}
@@ -1149,7 +1186,7 @@ export function DemoApp() {
           {view !== 'pos' && (
             <label>
               Quando retirar?
-              <select
+              <Select
                 value={slotId}
                 onChange={(e) => {
                   setSlotId(e.target.value)
@@ -1162,7 +1199,7 @@ export function DemoApp() {
                     {dateLabel(s.date)} · {s.label} ({s.capacity - s.reserved} vagas)
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           <div className="checkout-total">
@@ -1178,10 +1215,10 @@ export function DemoApp() {
               {error}
             </p>
           )}
-          <button className="button primary full" onClick={confirmOrder}>
+          <Button variant="default" className="button full" onClick={confirmOrder}>
             <CheckCircle2 size={18} />
             {view === 'pos' ? 'Confirmar e descontar' : 'Confirmar pedido'}
-          </button>
+          </Button>
           <p className="dialog-note">Demonstração: somente créditos fictícios.</p>
         </Dialog>
       )}
@@ -1211,9 +1248,9 @@ export function DemoApp() {
             Esta é uma simulação. Nenhum QR Code Pix é emitido, nenhum pagamento é solicitado e
             nenhum valor real é movimentado.
           </div>
-          <button className="button primary full" onClick={simulateTopup}>
+          <Button variant="default" className="button full" onClick={simulateTopup}>
             Adicionar créditos fictícios
-          </button>
+          </Button>
         </Dialog>
       )}
       {modal === 'alerts' && (
@@ -1241,7 +1278,7 @@ export function DemoApp() {
           <ol className="help-steps">
             <li>Selecione um filho e adicione os produtos ao lanche.</li>
             <li>Escolha o intervalo e confirme com os créditos disponíveis.</li>
-            <li>Altere “Explorar como” para Cozinha e acompanhe o preparo.</li>
+            <li>Toque em “Trocar perfil”, escolha Cozinha e acompanhe o preparo.</li>
             <li>No Balcão, confira o aluno e confirme a entrega.</li>
           </ol>
           <p>

@@ -25,7 +25,7 @@ npm run dev
 ```
 
 1. Como **Responsável**, use **Carteira** para recarregar créditos fictícios, acompanhar compras ou bloquear o uso. Para reservar, abra **Pedido antecipado**, escolha os produtos e confirme o intervalo.
-2. Em **Explorar como → Cozinha**, avance o preparo até ficar pronto.
+2. Em **Trocar perfil → Cozinha**, avance o preparo até ficar pronto.
 3. Em **Balcão → Retiradas**, confirme a entrega após conferir o aluno.
 4. No **Ponto de venda**, use a carteirinha de teste ou leia o QR com a câmera. Confira o aluno, adicione itens e confirme o débito. Volte ao perfil **Responsável** para consultar o histórico.
 
@@ -44,7 +44,7 @@ O saldo, estoque e histórico se atualizam entre os ambientes **nesta mesma aba*
 - Testes de domínio, SQL executável e webhook; teste de navegador, responsividade e acessibilidade automatizada da tela inicial.
 - Manifesto inicial de PWA e configurações de hospedagem estática. Service worker, instalação validada em aparelhos e operação offline permanecem pendentes.
 
-O levantamento completo e as diferenças entre implementado, demonstrado e pendente estão em [docs/VALIDACAO.md](docs/VALIDACAO.md). Leia também [arquitetura](docs/ARQUITETURA.md), [plano de entrega](docs/PLANO.md) e [operação](docs/OPERACAO.md).
+O levantamento completo e as diferenças entre implementado, demonstrado e pendente estão em [docs/VALIDACAO.md](docs/VALIDACAO.md). Leia também [arquitetura](docs/ARQUITETURA.md), [design system](docs/DESIGN_SYSTEM.md), [plano de entrega](docs/PLANO.md) e [operação](docs/OPERACAO.md).
 
 ## Verificações
 
@@ -73,7 +73,9 @@ Capturas ficam em `output/screenshots/` e não são versionadas. O workflow em `
 | `VITE_APP_MODE=connected`       | Autenticação e operação da cantina no Supabase            |
 | Build sem modo explícito        | Tela de configuração; não assume demonstração ou produção |
 
-Para publicar a demonstração sem login a partir do repositório, defina `VITE_APP_MODE=demo` na hospedagem e gere o build com `npm run build`. O diretório de saída é `dist`. A demonstração funciona com dados fictícios no próprio navegador.
+Durante a validação do cliente, a entrada inicial mostra quatro perfis de teste sem e-mail digitado e sem código, inclusive no build conectado com `VITE_TEST_ACCESS=true`. O botão **Trocar perfil** preserva os pedidos e saldos fictícios da aba. Os e-mails de exemplo são apenas identificadores visuais.
+
+Para publicar exclusivamente a demonstração, defina `VITE_APP_MODE=demo`. No modo conectado, **Área restrita da escola** (`?acesso=escola`) abre o acesso por código. Defina `VITE_TEST_ACCESS=false` na hospedagem e gere um novo build quando quiser retornar ao login como entrada principal. O diretório de saída é `dist`.
 
 Para acesso conectado, preencha a URL e uma chave `sb_publishable_...` do Supabase da cantina (`htcunvgjgyjkijkzcoou`). O portal `educababykids` permanece como referência institucional e fonte de cadastros escolares, conforme `AGENTS.md`. Chaves administrativas são exclusivas do backend.
 

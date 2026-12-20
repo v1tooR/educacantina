@@ -1,0 +1,86 @@
+@font-face {
+  font-family: 'Google Sans Flex';
+  font-style: normal;
+  font-weight: 1 1000;
+  font-display: swap;
+  src: url('@fontsource-variable/google-sans-flex/files/google-sans-flex-latin-wght-normal.woff2')
+    format('woff2');
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Paleta institucional de educababykids/src/index.css. */
+@layer base {
+  :root {
+    --background: 205 45% 99%;
+    --foreground: 222 45% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 45% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 45% 15%;
+    --primary: 222 69% 34%;
+    --primary-foreground: 0 0% 100%;
+    --brand: 198 76% 52%;
+    --brand-foreground: 0 0% 100%;
+    --brand-soft: 334 80% 78%;
+    --secondary: 203 44% 95%;
+    --secondary-foreground: 222 50% 22%;
+    --muted: 203 44% 95%;
+    --muted-foreground: 216 22% 38%;
+    --accent: 198 78% 93%;
+    --accent-foreground: 210 72% 27%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 162 72% 28%;
+    --success-foreground: 0 0% 100%;
+    --warning: 32 92% 40%;
+    --warning-foreground: 0 0% 100%;
+    --border: 205 32% 88%;
+    --input: 205 30% 82%;
+    --ring: 198 76% 45%;
+    --radius: 0.75rem;
+    --shadow-soft: 0 1px 2px 0 hsl(224 32% 14% / 0.04), 0 8px 24px -12px hsl(224 32% 14% / 0.12);
+    --shadow-lifted: 0 2px 4px 0 hsl(224 32% 14% / 0.04), 0 16px 40px -16px hsl(224 32% 14% / 0.18);
+    font-synthesis: none;
+    font-optical-sizing: auto;
+  }
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  @media (min-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: inherit;
+    }
+  }
+}
+
+@layer utilities {
+  .surface-grid {
+    position: relative;
+    isolation: isolate;
+  }
+  .surface-grid::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: radial-gradient(hsl(0 0% 100% / 0.16) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+}

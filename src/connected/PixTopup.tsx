@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
+import { useEffect, useRef, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
 import { Copy, QrCode } from 'lucide-react'
 import { Dialog } from '../components/Dialog'
 import { reais } from '../domain/rules'
@@ -22,6 +28,16 @@ type PixResult = {
   message?: string
 }
 
+const pixSchema = z.object({
+  value: z
+    .string()
+    .trim()
+    .refine(
+      (value) => /^\d+(\.\d{1,2})?$/.test(value) && Number(value) >= 10 && Number(value) <= 200,
+      'Informe um valor entre R$ 10,00 e R$ 200,00, com até duas casas decimais.',
+    ),
+})
+
 export function PixTopup({
   client,
   studentId,
@@ -36,7 +52,14 @@ export function PixTopup({
   reload: () => Promise<void>
 }) {
   const [open, setOpen] = useState(false)
-  const [value, setValue] = useState('20')
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<z.infer<typeof pixSchema>>({
+    resolver: zodResolver(pixSchema),
+    defaultValues: { value: '20' },
+  })
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<PixResult>()
   const [copyNotice, setCopyNotice] = useState('')
@@ -74,8 +97,7 @@ export function PixTopup({
     }
   }, [client, open, pendingId, reload, storageKey])
 
-  async function requestCode(event: FormEvent) {
-    event.preventDefault()
+  async function requestCode({ value }: z.infer<typeof pixSchema>) {
     if (lock.current) return
     const amount = Math.round(Number(value) * 100)
     if (!Number.isSafeInteger(amount) || amount < 1000 || amount > 20000) return
@@ -120,13 +142,14 @@ export function PixTopup({
 
   return (
     <>
-      <button
+      <Button
+        variant={test ? 'outline' : 'default'}
         type="button"
-        className={`button ${test ? 'secondary' : 'primary'}`}
+        className="button"
         onClick={() => setOpen(true)}
       >
         <QrCode size={17} aria-hidden="true" /> {test ? 'Pix de teste' : 'Recarregar por Pix'}
-      </button>
+      </Button>
       {open && (
         <Dialog
           title={test ? 'Recarga Pix de teste' : 'Recarga por Pix'}
@@ -150,12 +173,17 @@ export function PixTopup({
                   height="216"
                 />
               )}
-              <button type="button" className="button primary full" onClick={() => void copyCode()}>
+              <Button
+                variant="default"
+                type="button"
+                className="button full"
+                onClick={() => void copyCode()}
+              >
                 <Copy size={16} aria-hidden="true" /> Copiar código Pix
-              </button>
+              </Button>
               <label>
                 Pix copia e cola
-                <textarea
+                <Textarea
                   rows={3}
                   readOnly
                   value={result.payload ?? ''}
@@ -175,44 +203,50 @@ export function PixTopup({
                     ? 'Estorno conciliado pela cantina.'
                     : 'Recarga em conferência pela cantina.'}
               </p>
-              <button
-                className="button secondary full"
+              <Button
+                variant="outline"
+                className="button full"
                 onClick={() => {
                   setResult(undefined)
                   setOpen(false)
                 }}
               >
                 Concluir
-              </button>
+              </Button>
             </div>
           ) : (
-            <form onSubmit={requestCode}>
+            <form noValidate onSubmit={(event) => void handleSubmit(requestCode)(event)}>
               <label>
                 Valor da recarga em reais
-                <input
+                <Input
                   type="number"
                   inputMode="decimal"
                   min="10"
                   max="200"
                   step="0.01"
-                  value={value}
-                  onChange={(event) => setValue(event.target.value)}
-                  required
-                  disabled={busy || result?.status === 'issuing'}
+                  {...register('value')}
+                  aria-invalid={!!errors.value}
+                  aria-describedby={errors.value ? 'pix-value-error' : undefined}
+                  readOnly={busy || result?.status === 'issuing'}
                 />
+                {errors.value && (
+                  <span id="pix-value-error" className="text-sm text-destructive" role="alert">
+                    {errors.value.message}
+                  </span>
+                )}
               </label>
               {result?.message && (
                 <p className="notice" role="status">
                   {result.message}
                 </p>
               )}
-              <button className="button primary full" disabled={busy}>
+              <Button variant="default" className="button full" disabled={busy}>
                 {busy
                   ? 'Consultando Pix…'
                   : result?.status === 'issuing'
                     ? 'Consultar emissão'
                     : 'Gerar Pix'}
-              </button>
+              </Button>
             </form>
           )}
         </Dialog>

@@ -1,5 +1,10 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { useRef, type ReactNode } from 'react'
+import {
+  Dialog as DialogRoot,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 export function Dialog({
   title,
@@ -10,33 +15,29 @@ export function Dialog({
   onClose: () => void
   children: ReactNode
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-  useEffect(() => {
-    const dialog = ref.current
-    dialog?.showModal()
-    return () => dialog?.close()
-  }, [])
+  const previousFocus = useRef(document.activeElement)
   return (
-    <dialog
-      ref={ref}
-      className="dialog"
-      onCancel={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-      aria-labelledby={titleId}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
+    <DialogRoot
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
       }}
     >
-      <div className="dialog-heading">
-        <h2 id={titleId}>{title}</h2>
-        <button type="button" className="icon-button" aria-label="Fechar" onClick={onClose}>
-          <X size={20} />
-        </button>
-      </div>
-      {children}
-    </dialog>
+      <DialogContent
+        className="cantina-dialog"
+        aria-describedby={undefined}
+        onCloseAutoFocus={(event) => {
+          if (previousFocus.current instanceof HTMLElement && previousFocus.current.isConnected) {
+            event.preventDefault()
+            previousFocus.current.focus()
+          }
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </DialogRoot>
   )
 }

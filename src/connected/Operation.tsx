@@ -1,17 +1,22 @@
-import { useId, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
+import { OrderStatusBadge } from '@/components/OrderStatusBadge'
+import { FeedbackNotice } from '@/components/FeedbackNotice'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { PortalLayout, type AdminDestination } from '@/components/layout/PortalLayout'
+import { ConfirmationProvider } from '@/components/ConfirmationProvider'
+import { lazy, Suspense, useId, useRef, useState } from 'react'
 import {
   CheckCircle2,
-  LogOut,
   PackageCheck,
   RefreshCw,
   ScanLine,
   ShoppingBag,
   UtensilsCrossed,
   Wallet,
-  Settings,
 } from 'lucide-react'
 import { ProductionBoard } from '../components/ProductionBoard'
-import { SchoolMark } from '../components/SchoolMark'
 import { statusLabel, type OrderStatus } from '../domain/model'
 import { credit, dateLabel } from '../domain/rules'
 import { CardSale } from './CardSale'
@@ -25,8 +30,12 @@ import {
 import { PurchasePanel } from './PurchasePanel'
 import { useOperation } from './useOperation'
 import { WalletPanel } from './WalletPanel'
-import { AdminPanel } from './AdminPanel'
+import type { Section } from './admin/types'
 import './operation.css'
+
+const AdminPanel = lazy(() =>
+  import('./AdminPanel').then((module) => ({ default: module.AdminPanel })),
+)
 
 const titles = {
   guardian: 'Portal do responsável',
@@ -56,6 +65,7 @@ export function Operation({
     profile.role === 'admin' ? 'admin' : profile.role === 'cashier' ? 'sales' : 'pickup',
   )
   const [guardianTab, setGuardianTab] = useState<'wallet' | 'preorder'>('wallet')
+  const [adminSection, setAdminSection] = useState<Section>('overview')
   const [studentId, setStudentId] = useState('')
   const [pending, setPending] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>()
@@ -77,6 +87,15 @@ export function Operation({
   function changeCashierTab(tab: typeof cashierTab) {
     if (tab !== cashierTab) window.scrollTo(0, 0)
     setCashierTab(tab)
+  }
+
+  function changeAdmin(destination: AdminDestination) {
+    window.scrollTo(0, 0)
+    if (destination === 'sales' || destination === 'pickup') setCashierTab(destination)
+    else {
+      setAdminSection(destination)
+      setCashierTab('admin')
+    }
   }
 
   async function advance(order: Order, status: OrderStatus) {
@@ -114,10 +133,7 @@ export function Operation({
       <article key={order.id} className="order-card connected-order">
         <div className="order-top">
           <strong>#{order.code}</strong>
-          <span className={`status status-${order.status}`}>
-            <span />
-            {statusLabel[order.status]}
-          </span>
+          <OrderStatusBadge status={order.status} />
         </div>
         <h3>{order.student?.name ?? 'Aluno'}</h3>
         <p className="muted">
@@ -147,46 +163,58 @@ export function Operation({
           </p>
         )}
         {action && (
-          <button
-            className="button primary full"
+          <Button
+            variant="default"
+            className="button full"
             disabled={pending !== null || error}
             onClick={() => void advance(order, action.status)}
           >
             {pending === order.id ? 'Atualizando…' : action.label}
-          </button>
+          </Button>
         )}
       </article>
     )
   }
 
   return (
-    <div
-      className={`connected-operation${data && ((guardian && student) || cashier) ? ' has-operation-nav' : ''}`}
-    >
-      <header className="connected-topbar">
-        <div className="connected-brand">
-          <SchoolMark />
-          <strong>Cantina Educa</strong>
-        </div>
-        <button className="button secondary" onClick={logout}>
-          <LogOut size={17} aria-hidden="true" /> Sair
-        </button>
-      </header>
-      <main className="connected-main">
-        <div className="connected-heading">
-          <div>
-            <p className="muted">{profile.display_name}</p>
-            <h1>{titles[profile.role]}</h1>
+    <ConfirmationProvider>
+      <PortalLayout
+        profile={profile}
+        logout={logout}
+        hasNavigation={!!data && ((guardian && !!student) || profile.role === 'cashier')}
+        admin={
+          profile.role === 'admin'
+            ? {
+                current: cashierTab === 'admin' ? adminSection : cashierTab,
+                onNavigate: changeAdmin,
+              }
+            : undefined
+        }
+      >
+        {!(profile.role === 'admin' && cashierTab === 'admin' && data && !error) && (
+          <div className="connected-heading">
+            <div>
+              <p className="muted">{profile.display_name}</p>
+              <h1>
+                {profile.role === 'admin' && cashierTab === 'sales'
+                  ? 'Venda no balcão'
+                  : profile.role === 'admin' && cashierTab === 'pickup'
+                    ? 'Pedidos da cantina'
+                    : titles[profile.role]}
+              </h1>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="icon-button"
+              aria-label="Atualizar dados"
+              title="Atualizar dados"
+              onClick={() => void reload()}
+            >
+              <RefreshCw size={18} aria-hidden="true" />
+            </Button>
           </div>
-          <button
-            className="icon-button"
-            aria-label="Atualizar dados"
-            title="Atualizar dados"
-            onClick={() => void reload()}
-          >
-            <RefreshCw size={18} aria-hidden="true" />
-          </button>
-        </div>
+        )}
         {guardian &&
           data?.wallets.find((w) => w.student_id === student?.id)?.test_topups_enabled && (
             <p className="notice connected-environment">
@@ -194,11 +222,19 @@ export function Operation({
             </p>
           )}
         {error && (
-          <p className="connected-error" role="alert">
-            A conexão com a cantina falhou. Use Atualizar para tentar de novo.
-          </p>
+          <Alert variant="destructive" className="my-4">
+            <AlertDescription>
+              A conexão com a cantina falhou. Use Atualizar para tentar de novo.
+            </AlertDescription>
+          </Alert>
         )}
-        {!data && !error && <p role="status">Buscando dados da cantina…</p>}
+        {!data && !error && (
+          <div role="status" aria-label="Buscando dados da cantina" className="mt-5 grid gap-4">
+            <Skeleton className="h-32" />
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+          </div>
+        )}
         {data && (
           <>
             {guardian && student && (
@@ -224,7 +260,7 @@ export function Operation({
                   </nav>
                   <label className="connected-student-select">
                     <span id={studentLabelId}>Aluno</span>
-                    <select
+                    <Select
                       aria-labelledby={studentLabelId}
                       aria-describedby={`${studentLabelId}-class`}
                       value={student.id}
@@ -235,7 +271,7 @@ export function Operation({
                           {item.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     <small id={`${studentLabelId}-class`} className="muted">
                       {student.class_name}
                     </small>
@@ -250,7 +286,9 @@ export function Operation({
                     userId={profile.id}
                     ordersRevision={data.orders}
                     products={data.products}
-                    restrictedIds={data.restrictions.filter(r => r.student_id === student.id).map(r => r.product_id)}
+                    restrictedIds={data.restrictions
+                      .filter((r) => r.student_id === student.id)
+                      .map((r) => r.product_id)}
                     reload={reload}
                     renderOrder={renderOrder}
                   />
@@ -263,20 +301,8 @@ export function Operation({
                 <p>Peça à escola para liberar o acesso.</p>
               </div>
             )}
-            {cashier && (
-              <nav
-                className={`connected-tabs${profile.role === 'admin' ? ' connected-admin-tabs' : ''}`}
-                aria-label="Operações da cantina"
-              >
-                {profile.role === 'admin' && (
-                  <button
-                    className={cashierTab === 'admin' ? 'active' : ''}
-                    aria-pressed={cashierTab === 'admin'}
-                    onClick={() => changeCashierTab('admin')}
-                  >
-                    <Settings size={19} aria-hidden="true" /> Gestão
-                  </button>
-                )}
+            {profile.role === 'cashier' && (
+              <nav className="connected-tabs" aria-label="Operações da cantina">
                 <button
                   className={cashierTab === 'sales' ? 'active' : ''}
                   aria-pressed={cashierTab === 'sales'}
@@ -310,16 +336,24 @@ export function Operation({
               <CardSale client={client} data={data} userId={profile.id} reload={reload} />
             )}
             {!error && profile.role === 'admin' && cashierTab === 'admin' && (
-              <AdminPanel client={client} afterChange={reload} />
-            )}
-            {notice && (
-              <p
-                role={notice.error ? 'alert' : 'status'}
-                className={notice.error ? 'connected-error' : 'connected-success'}
+              <Suspense
+                fallback={
+                  <div
+                    role="status"
+                    aria-label="Carregando painel"
+                    className="grid grid-cols-2 gap-3"
+                  >
+                    <Skeleton className="h-28" />
+                    <Skeleton className="h-28" />
+                    <Skeleton className="h-28" />
+                    <Skeleton className="h-28" />
+                  </div>
+                }
               >
-                {notice.text}
-              </p>
+                <AdminPanel client={client} afterChange={reload} section={adminSection} />
+              </Suspense>
             )}
+            {notice && <FeedbackNotice {...notice} />}
 
             {guardian && student && guardianTab === 'preorder' && (
               <section className="connected-section" aria-labelledby="my-orders">
@@ -373,7 +407,7 @@ export function Operation({
             )}
           </>
         )}
-      </main>
-    </div>
+      </PortalLayout>
+    </ConfirmationProvider>
   )
 }

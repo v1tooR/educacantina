@@ -1,5 +1,7 @@
+import { Button } from '@/components/ui/button'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CardScanner } from '../components/CardScanner'
+import { FeedbackNotice } from '../components/FeedbackNotice'
 import { PurchasePanel } from './PurchasePanel'
 import { loadCardAccount, type CantinaClient, type OperationData } from './repository'
 
@@ -93,14 +95,7 @@ export function CardSale({
   const info = account?.card === card ? account?.data : undefined
   return (
     <>
-      {notice && (
-        <p
-          className={notice.error ? 'connected-error' : 'connected-success'}
-          role={notice.error ? 'alert' : 'status'}
-        >
-          {notice.text}
-        </p>
-      )}
+      {notice && <FeedbackNotice {...notice} />}
       {!card ? (
         <CardScanner locked={loadingCard} onRead={readCard} />
       ) : info ? (
@@ -120,9 +115,9 @@ export function CardSale({
           ) : (
             <p role="status">Buscando os dados do aluno…</p>
           )}
-          <button className="button secondary" onClick={() => finish('next')}>
+          <Button variant="outline" className="button" onClick={() => finish('next')}>
             Voltar à leitura
-          </button>
+          </Button>
         </section>
       )}
     </>

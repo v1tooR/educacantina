@@ -1,6 +1,10 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { Clock3, Minus, Plus, ScanLine, Search, Wallet } from 'lucide-react'
 import { Dialog } from '../components/Dialog'
+import { FeedbackNotice } from '../components/FeedbackNotice'
 import { credit, dateLabel, normalizeSearch } from '../domain/rules'
 import type { Tables } from '../lib/database.types'
 import {
@@ -24,6 +28,7 @@ type Props = {
 }
 
 export function PurchasePanel({ client, data, userId, student, wallet, card, reload }: Props) {
+  const purchaseFormId = useId()
   const [slotId, setSlotId] = useState('')
   const [cart, setCart] = useState<Record<string, number>>({})
   const [query, setQuery] = useState('')
@@ -127,17 +132,10 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
     }
   }
 
-  const feedback = notice && (
-    <p
-      className={notice.error ? 'connected-error' : 'connected-success'}
-      role={notice.error ? 'alert' : 'status'}
-    >
-      {notice.text}
-    </p>
-  )
+  const feedback = notice && <FeedbackNotice {...notice} />
 
   return (
-    <form className="connected-purchase" onSubmit={submit}>
+    <form id={purchaseFormId} className="connected-purchase" onSubmit={submit}>
       <div className="connected-purchase-heading">
         <div>
           <h2>{isPreorder ? 'Escolha o lanche' : student.name}</h2>
@@ -148,14 +146,15 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
           </p>
         </div>
         {card && (
-          <button
+          <Button
+            variant="outline"
             type="button"
-            className="button secondary"
+            className="button"
             disabled={busy}
             onClick={() => card.finish('next')}
           >
             <ScanLine size={18} aria-hidden="true" /> Ler outra carteirinha
-          </button>
+          </Button>
         )}
       </div>
       <div className="connected-wallet" aria-label="Carteira do aluno">
@@ -177,7 +176,7 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
         <label className="connected-product-search">
           <span>Buscar no cardápio</span>
           <Search size={18} aria-hidden="true" />
-          <input
+          <Input
             type="search"
             placeholder="Produto ou categoria"
             value={query}
@@ -250,7 +249,12 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
       </div>
       {products.some((p) => p.image_path) && (
         <p className="muted">
-          <a href="/menu/creditos.txt" target="_blank" rel="noreferrer">
+          <a
+            className="text-primary underline underline-offset-4"
+            href="/menu/creditos.txt"
+            target="_blank"
+            rel="noreferrer"
+          >
             Créditos das fotos ilustrativas
           </a>
         </p>
@@ -258,9 +262,9 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
       {(outdated || unavailable) && (
         <div className="notice" role="status">
           O cardápio mudou. Ajuste as quantidades antes de confirmar.
-          <button type="button" className="button secondary" onClick={() => setCart({})}>
+          <Button variant="outline" type="button" className="button" onClick={() => setCart({})}>
             Esvaziar pedido
-          </button>
+          </Button>
         </div>
       )}
       {units > 0 && (
@@ -271,9 +275,10 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
             </span>
             <strong>{credit(total)} cr</strong>
           </div>
-          <button
+          <Button
+            variant="default"
             type="button"
-            className="button primary"
+            className="button"
             disabled={!canReview || busy}
             onClick={() => {
               setNotice(undefined)
@@ -281,7 +286,7 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
             }}
           >
             {isPreorder ? 'Revisar pedido' : 'Revisar venda'}
-          </button>
+          </Button>
         </div>
       )}
       {reviewOpen && (
@@ -309,7 +314,7 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
               <span className="connected-label">
                 <Clock3 size={16} /> Intervalo de retirada
               </span>
-              <select
+              <Select
                 value={selectedSlot?.id ?? ''}
                 disabled={busy || !availableSlots.length}
                 onChange={(event) => {
@@ -327,7 +332,7 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
                     {dateLabel(slot.service_date)} · {slot.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           <div className="checkout-total">
@@ -339,9 +344,15 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
             <p role="status">O cardápio mudou. Volte para ajustar os itens.</p>
           )}
           {feedback}
-          <button type="submit" className="button primary full" disabled={!canOrder || busy}>
+          <Button
+            variant="default"
+            type="submit"
+            form={purchaseFormId}
+            className="button full"
+            disabled={!canOrder || busy}
+          >
             {busy ? 'Confirmando…' : isPreorder ? 'Confirmar pedido' : 'Confirmar e descontar'}
-          </button>
+          </Button>
         </Dialog>
       )}
     </form>
