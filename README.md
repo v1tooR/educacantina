@@ -2,7 +2,7 @@
 
 Fundação da plataforma de cantina da Educa Baby e Kids, criada a partir da proposta de 03/12/2026, do contrato fornecido e da revisão do portal antigo de rematrícula.
 
-**A cantina está em homologação no Supabase.** O responsável acompanha a carteira e as compras do aluno, pode recarregar créditos de teste e bloquear novas compras. No balcão, a leitura do QR code da carteirinha identifica o aluno antes de registrar e debitar a venda. O pedido antecipado fica em uma aba própria, com preparo e retirada.
+**A cantina tem a base escolar importada no Supabase.** O responsável acompanha o extrato e as compras do aluno, configura limites e bloqueia a utilização. No balcão, a leitura do QR da carteirinha identifica o aluno antes de registrar e debitar a venda. O pedido antecipado fica em uma aba própria, com preparo e retirada. A ativação do Pix real depende das credenciais do Asaas e da homologação com o provedor.
 
 ## Experimentar
 
@@ -37,7 +37,9 @@ O saldo, estoque e histórico se atualizam entre os ambientes **nesta mesma aba*
 - PDV de demonstração, quadro de produção e painel da cantina, compartilhando o mesmo estado.
 - Schema PostgreSQL: perfis, vínculos validados, alunos, carteiras, razão imutável, produtos, estoque, intervalos, pedidos, recargas, eventos, auditoria e hashes dos cartões.
 - RPCs transacionais: pedido, mudanças de status, devolução de créditos de pedido confirmado, políticas de consumo e resolução de cartão revogável.
-- Receptor Asaas: token obrigatório, validação de valores, crédito bruto integral, idempotência de evento **e** pagamento, falhas com retry e conferência de estornos.
+- Recarga Pix via Asaas na carteira conectada, com emissão por intenção, reaproveitamento do cadastro do pagador, QR, código copia e cola e crédito integral após confirmação. A ativação usa os segredos do ambiente e um webhook dedicado à cantina. Veja [Recarga Pix](docs/OPERACAO.md#recarga-pix-no-asaas).
+- Gestão administrativa conectada com alunos, carteirinhas em lote, revogação, responsáveis, permissões, cardápio com fotografias licenciadas, estoque, intervalos e suspensão de novas operações.
+- Fechamento por período, exportações CSV de vendas e recargas reais, cálculo da taxa contratual de 1,5% e conciliação auditada de estorno integral confirmado.
 - Acesso por código de e-mail para contas provisionadas. Portal do responsável, preparo na cozinha, retirada e venda direta no balcão com atualização de pedidos em tempo real.
 - Testes de domínio, SQL executável e webhook; teste de navegador, responsividade e acessibilidade automatizada da tela inicial.
 - Manifesto inicial de PWA e configurações de hospedagem estática. Service worker, instalação validada em aparelhos e operação offline permanecem pendentes.
@@ -73,7 +75,7 @@ Capturas ficam em `output/screenshots/` e não são versionadas. O workflow em `
 
 Para publicar a demonstração sem login a partir do repositório, defina `VITE_APP_MODE=demo` na hospedagem e gere o build com `npm run build`. O diretório de saída é `dist`. A demonstração funciona com dados fictícios no próprio navegador.
 
-Para acesso conectado, preencha a URL e uma chave `sb_publishable_...` de um **novo** projeto. Não copie `.env.local`, identificador de projeto, secrets, usuários ou dados pessoais de `educababykids`. Chaves administrativas são exclusivas do backend.
+Para acesso conectado, preencha a URL e uma chave `sb_publishable_...` do Supabase da cantina (`htcunvgjgyjkijkzcoou`). O portal `educababykids` permanece como referência institucional e fonte de cadastros escolares, conforme `AGENTS.md`. Chaves administrativas são exclusivas do backend.
 
 ## Decisões de base
 
@@ -81,5 +83,5 @@ Para acesso conectado, preencha a URL e uma chave `sb_publishable_...` de um **n
 - R$ 1,00 = 1 crédito; cálculos em centavos inteiros. As tarifas não diminuem os créditos do aluno.
 - Carteira por aluno, sem transferências entre irmãos. Limite diário considera a data de retirada.
 - Dados financeiros só mudam por transação no banco; o navegador nunca define preços reais ou confirma Pix.
-- Estornos financeiros entram em conferência e podem bloquear a carteira. A automação de reembolso depende das regras da escola e da homologação.
-- O projeto antigo foi consultado e teve testes/lint executados. Somente os dois logotipos institucionais foram copiados para esta base; nenhuma migration, base de alunos ou credencial foi importada.
+- Estornos financeiros entram em conferência. O administrador concilia a devolução integral confirmada pelo Asaas, com histórico imutável, desde que haja saldo suficiente; demais ocorrências continuam na fila de conferência.
+- A importação de 19/12/2026 registrou 171 alunos ativos com carteira própria de saldo zero, 121 responsáveis verificados, um administrador escolar e 103 referências de clientes Asaas. Os registros de alunos sem identidade confirmada do responsável estão disponíveis para conferência administrativa. O portal de rematrícula não sofreu alterações.

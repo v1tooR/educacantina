@@ -15,6 +15,7 @@ export type Product = Pick<
   | 'price_cents'
   | 'stock_remaining'
   | 'dietary_information'
+  | 'image_path'
 >
 export type PickupSlot = Pick<
   Tables<'pickup_slots'>,
@@ -130,7 +131,9 @@ export async function loadOperation(
     salesAccess
       ? client
           .from('products')
-          .select('id,name,description,category,price_cents,stock_remaining,dietary_information')
+          .select(
+            'id,name,description,category,price_cents,stock_remaining,dietary_information,image_path',
+          )
           .eq('active', true)
           .order('category')
           .order('name')
@@ -250,6 +253,8 @@ const expectedFailures = new Set([
   'Carteira não encontrada.',
   'Transição não autorizada.',
   'Cartão inválido.',
+  'Vendas temporariamente suspensas.',
+  'Recargas temporariamente suspensas.',
 ])
 
 export function businessFailure(message: string) {

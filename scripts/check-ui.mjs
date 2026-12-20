@@ -103,8 +103,8 @@ try {
   await page
     .getByRole('button', { name: 'Selecionar Alice Oliveira, 1º ano A', exact: true })
     .click()
-  await page.getByRole('button', { name: 'Adicionar Sanduíche natural', exact: true }).click()
-  await page.getByRole('button', { name: 'Adicionar Sanduíche natural', exact: true }).click()
+  await page.getByRole('button', { name: 'Adicionar Sanduíche de presunto e queijo', exact: true }).click()
+  await page.getByRole('button', { name: 'Adicionar Sanduíche de presunto e queijo', exact: true }).click()
   await page.getByRole('button', { name: 'Escolher horário', exact: true }).click()
   await page.getByRole('button', { name: 'Confirmar pedido', exact: true }).click()
   assert.match(await page.getByRole('alert').innerText(), /Saldo insuficiente/)

@@ -8,6 +8,7 @@ import {
   ShoppingBag,
   UtensilsCrossed,
   Wallet,
+  Settings,
 } from 'lucide-react'
 import { ProductionBoard } from '../components/ProductionBoard'
 import { SchoolMark } from '../components/SchoolMark'
@@ -24,6 +25,7 @@ import {
 import { PurchasePanel } from './PurchasePanel'
 import { useOperation } from './useOperation'
 import { WalletPanel } from './WalletPanel'
+import { AdminPanel } from './AdminPanel'
 import './operation.css'
 
 const titles = {
@@ -50,8 +52,8 @@ export function Operation({
 }) {
   const { data, error, reload } = useOperation(client, profile)
   const studentLabelId = useId()
-  const [cashierTab, setCashierTab] = useState<'pickup' | 'sales'>(
-    profile.role === 'cashier' ? 'sales' : 'pickup',
+  const [cashierTab, setCashierTab] = useState<'pickup' | 'sales' | 'admin'>(
+    profile.role === 'admin' ? 'admin' : profile.role === 'cashier' ? 'sales' : 'pickup',
   )
   const [guardianTab, setGuardianTab] = useState<'wallet' | 'preorder'>('wallet')
   const [studentId, setStudentId] = useState('')
@@ -185,7 +187,12 @@ export function Operation({
             <RefreshCw size={18} aria-hidden="true" />
           </button>
         </div>
-        <p className="notice connected-environment">Homologação com alunos e créditos de teste.</p>
+        {guardian &&
+          data?.wallets.find((w) => w.student_id === student?.id)?.test_topups_enabled && (
+            <p className="notice connected-environment">
+              Carteira de homologação com créditos de teste.
+            </p>
+          )}
         {error && (
           <p className="connected-error" role="alert">
             A conexão com a cantina falhou. Use Atualizar para tentar de novo.
@@ -242,6 +249,8 @@ export function Operation({
                     wallet={data.wallets.find((wallet) => wallet.student_id === student.id)}
                     userId={profile.id}
                     ordersRevision={data.orders}
+                    products={data.products}
+                    restrictedIds={data.restrictions.filter(r => r.student_id === student.id).map(r => r.product_id)}
                     reload={reload}
                     renderOrder={renderOrder}
                   />
@@ -255,7 +264,19 @@ export function Operation({
               </div>
             )}
             {cashier && (
-              <nav className="connected-tabs" aria-label="Operações do balcão">
+              <nav
+                className={`connected-tabs${profile.role === 'admin' ? ' connected-admin-tabs' : ''}`}
+                aria-label="Operações da cantina"
+              >
+                {profile.role === 'admin' && (
+                  <button
+                    className={cashierTab === 'admin' ? 'active' : ''}
+                    aria-pressed={cashierTab === 'admin'}
+                    onClick={() => changeCashierTab('admin')}
+                  >
+                    <Settings size={19} aria-hidden="true" /> Gestão
+                  </button>
+                )}
                 <button
                   className={cashierTab === 'sales' ? 'active' : ''}
                   aria-pressed={cashierTab === 'sales'}
@@ -287,6 +308,9 @@ export function Operation({
             )}
             {!error && cashier && cashierTab === 'sales' && (
               <CardSale client={client} data={data} userId={profile.id} reload={reload} />
+            )}
+            {!error && profile.role === 'admin' && cashierTab === 'admin' && (
+              <AdminPanel client={client} afterChange={reload} />
             )}
             {notice && (
               <p

@@ -76,3 +76,33 @@ test('falha de banco é retryable; rejeita payload, estado e precisão inválido
   assert.throws(() => toCents(-1))
   assert.throws(() => toCents('100'))
 })
+
+test('a conta compartilhada ignora pagamentos da matrícula e processa a recarga da cantina', async () => {
+  const visited: string[] = []
+  const handler = createWebhookHandler({
+    token,
+    matches: async (payment) => payment.externalReference === 'cantina-topup:fixture',
+    received: async ({ paymentId }) => {
+      visited.push(paymentId)
+    },
+    record: async () => assert.fail(),
+  })
+  const legacy = {
+    ...payload,
+    payment: { ...payload.payment, billingType: 'BOLETO', externalReference: 'matricula-fixture' },
+  }
+  assert.equal((await handler(request(legacy))).status, 200)
+  assert.deepEqual(visited, [])
+  assert.equal(
+    (
+      await handler(
+        request({
+          ...payload,
+          payment: { ...payload.payment, externalReference: 'cantina-topup:fixture' },
+        }),
+      )
+    ).status,
+    200,
+  )
+  assert.deepEqual(visited, ['pay_1'])
+})

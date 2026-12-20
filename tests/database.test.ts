@@ -21,7 +21,7 @@ test('migração e regras financeiras executadas em PostgreSQL embarcado (PGlite
   const db = new PGlite()
   try {
     await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
-      create schema auth; create table auth.users(id uuid primary key);
+      create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
       create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
       grant usage on schema public,auth to authenticated,anon,service_role;
@@ -36,7 +36,8 @@ test('migração e regras financeiras executadas em PostgreSQL embarcado (PGlite
     async function fixture() {
       await db.exec(`reset role; truncate public.profiles,public.students,public.products,public.pickup_slots,
         private.provider_events,private.audit_events,auth.users restart identity cascade;
-        insert into auth.users select ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid from generate_series(1,6) n;
+        update private.operations_settings set sales_enabled=true,recharges_enabled=true;
+        insert into auth.users select ('00000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'user'||n||'@example.test',now() from generate_series(1,6) n;
         insert into public.profiles(id,display_name,role,active) values
           ('${guardian}','Família A','guardian',true),('${otherGuardian}','Família B','guardian',true),
           ('${admin}','Admin','admin',true),('${cashier}','Balcão','cashier',true),('${kitchen}','Cozinha','kitchen',true),('${inactive}','Inativo','guardian',false);
@@ -530,6 +531,83 @@ test('migração e regras financeiras executadas em PostgreSQL embarcado (PGlite
       },
     )
     await scenario(
+      'Pix vincula intenção, pagador e carteira, sem reemitir nem creditar em duplicidade',
+      async () => {
+        await db.query('update public.wallets set test_topups_enabled=true where student_id=$1', [
+          student,
+        ])
+        await db.query(
+          "insert into private.asaas_payers(profile_id,environment,customer_id) values($1,'sandbox','cus_fixture')",
+          [guardian],
+        )
+        const begin = (actor = guardian, key = id(150), sid = student, amount = 2000) =>
+          service(
+            async () =>
+              (
+                await db.query<{
+                  intent: {
+                    reference: string
+                    shouldIssue: boolean
+                    amountCents: number
+                    paymentStatus: string | null
+                  }
+                }>("select public.begin_pix_topup($1,$2,'sandbox',$3,$4) as intent", [
+                  actor,
+                  sid,
+                  amount,
+                  key,
+                ])
+              ).rows[0].intent,
+          )
+        await assert.rejects(begin(otherGuardian), /Vínculo/)
+        await assert.rejects(
+          user(guardian, () =>
+            db.query("select public.begin_pix_topup($1,$2,'sandbox',2000,$3)", [
+              guardian,
+              student,
+              id(150),
+            ]),
+          ),
+          /permission denied/,
+        )
+        const first = await begin()
+        assert.ok(first.shouldIssue)
+        assert.deepEqual(await begin(guardian, id(151), student, 3000), {
+          ...first,
+          shouldIssue: false,
+        })
+        const bind = (customer: string, amount: number, paymentId = 'pay_cantina') =>
+          service(() =>
+            db.query("select public.link_pix_topup($1,'sandbox',$2,$3,$4) as id", [
+              first.reference,
+              paymentId,
+              customer,
+              amount,
+            ]),
+          )
+        await assert.rejects(bind('cus_outro', 2000), /divergente/)
+        await assert.rejects(bind('cus_fixture', 2001), /divergente/)
+        const linked = await bind('cus_fixture', 2000)
+        assert.deepEqual((await bind('cus_fixture', 2000)).rows, linked.rows)
+        await assert.rejects(bind('cus_fixture', 2000, 'pay_outro'), /outra cobrança/)
+        await service(async () => {
+          const known = await db.query(
+            "select public.is_pix_topup('pay_cantina','sandbox') as known, public.is_pix_topup('pay_cantina','production') as other",
+          )
+          assert.deepEqual(known.rows, [{ known: true, other: false }])
+          await db.query(
+            "select public.process_payment_received('asaas_evt_a','pay_cantina',2000,1900)",
+          )
+          await db.query(
+            "select public.process_payment_received('asaas_evt_b','pay_cantina',2000,1900)",
+          )
+        })
+        assert.equal(Number(await balance()), 12000)
+        assert.equal((await begin()).paymentStatus, 'confirmed')
+        assert.ok((await begin(guardian, id(152))).shouldIssue)
+      },
+    )
+    await scenario(
       'todas as tabelas de aplicação têm RLS e RPCs públicas não elevam privilégio',
       async () => {
         const insecure = await db.query(
@@ -544,6 +622,222 @@ test('migração e regras financeiras executadas em PostgreSQL embarcado (PGlite
           (await db.query('select sum(balance_cents) as n from public.wallets')).rows[0].n,
           (await db.query('select sum(amount_cents) as n from public.wallet_entries')).rows[0].n,
         )
+      },
+    )
+    await scenario(
+      'gestão restrita, edição de estoque, emissão de carteirinhas e suspensão real de vendas',
+      async () => {
+        const manage = (uid: string, action: string, input: object = {}) =>
+          user(
+            uid,
+            async () =>
+              (
+                await db.query<{ result: unknown }>(
+                  'select public.admin_cantina($1,$2::jsonb) as result',
+                  [action, JSON.stringify(input)],
+                )
+              ).rows[0].result,
+          )
+        await assert.rejects(manage(guardian, 'students'), /administrativo/)
+        assert.equal(((await manage(admin, 'staff')) as unknown[]).length, 3)
+        const input = {
+          id: product,
+          name: 'Produto A',
+          category: 'Salgados',
+          price_cents: 550,
+          stock_delta: 4,
+          reason: 'Reposição de estoque',
+        }
+        await assert.rejects(manage(admin, 'save_product', { ...input, reason: '' }), /motivo/)
+        await manage(admin, 'save_product', input)
+        assert.deepEqual(
+          (
+            await db.query('select price_cents,stock_remaining from public.products where id=$1', [
+              product,
+            ])
+          ).rows,
+          [{ price_cents: 550, stock_remaining: 14 }],
+        )
+        const cards = (await manage(admin, 'issue_cards', { students: [student] })) as {
+          token: string
+        }[]
+        assert.equal(cards.length, 1)
+        assert.equal(cards[0].token.length, 64)
+        assert.deepEqual(await manage(admin, 'issue_cards', { students: [student] }), [])
+        await manage(admin, 'settings', {
+          sales_enabled: false,
+          recharges_enabled: false,
+          reason: 'Teste de pausa',
+        })
+        await assert.rejects(
+          sellByCard(cashier, cards[0].token),
+          /Vendas temporariamente suspensas/,
+        )
+        await db.query('update public.wallets set test_topups_enabled=true where student_id=$1', [
+          student,
+        ])
+        await assert.rejects(
+          user(guardian, () =>
+            db.query('select public.add_wallet_test_credit($1,2000,$2)', [student, id(210)]),
+          ),
+          /Recargas temporariamente suspensas/,
+        )
+        await manage(admin, 'settings', {
+          sales_enabled: true,
+          recharges_enabled: true,
+          reason: 'Retomar funcionamento',
+        })
+        await sellByCard(cashier, cards[0].token)
+        await manage(admin, 'revoke_card', { student_id: student })
+        await assert.rejects(sellByCard(cashier, cards[0].token, id(211)), /Cartão inválido/)
+      },
+    )
+    await scenario(
+      'estorno integral exige evento autenticado e admin, ajusta o razão uma única vez',
+      async () => {
+        await db.query(
+          "insert into private.asaas_payers(profile_id,environment,customer_id) values($1,'production','cus_fixture')",
+          [guardian],
+        )
+        const intent = (
+          await service(() =>
+            db.query<{ intent: { reference: string } }>(
+              "select public.begin_pix_topup($1,$2,'production',2000,$3) as intent",
+              [guardian, student, id(220)],
+            ),
+          )
+        ).rows[0].intent
+        const linked = (
+          await service(() =>
+            db.query<{ id: string }>(
+              "select public.link_pix_topup($1,'production','pay_refund','cus_fixture',2000) as id",
+              [intent.reference],
+            ),
+          )
+        ).rows[0].id
+        const settle = (uid = admin) =>
+          user(uid, () =>
+            db.query('select public.settle_pix_refund($1,$2)', [
+              linked,
+              'Estorno confirmado no Asaas',
+            ]),
+          )
+        await assert.rejects(settle(guardian), /administrativo/)
+        await assert.rejects(settle(), /Aguarde/)
+        await service(() =>
+          db.query("select public.process_payment_received('evt_credit','pay_refund',2000,1900)"),
+        )
+        await service(() =>
+          db.query(
+            "select public.record_payment_event('evt_refund','PAYMENT_REFUNDED','pay_refund',true)",
+          ),
+        )
+        assert.equal(Number(await balance()), 12000)
+        await settle()
+        await settle()
+        await service(() =>
+          db.query(
+            "select public.record_payment_event('evt_refund_replay','PAYMENT_REFUNDED','pay_refund',true)",
+          ),
+        )
+        assert.equal(Number(await balance()), 10000)
+        assert.deepEqual(
+          (await db.query('select status from public.topups where id=$1', [linked])).rows,
+          [{ status: 'refunded' }],
+        )
+        assert.equal(
+          Number(
+            (
+              await db.query(
+                "select count(*) as n from public.wallet_entries where kind='refund' and reference_id=$1",
+                [linked],
+              )
+            ).rows[0].n,
+          ),
+          1,
+        )
+        assert.equal(
+          (await db.query('select blocked from public.wallets where student_id=$1', [student]))
+            .rows[0].blocked,
+          false,
+        )
+      },
+    )
+    await scenario(
+      'cadastro de pagador exige serviço, administrador e e-mail confirmado',
+      async () => {
+        const confirm = (actor = admin, email = 'user1@example.test') =>
+          service(() =>
+            db.query("select public.confirm_admin_payer($1,$2,'production','cus_new_payer',$3)", [
+              actor,
+              guardian,
+              email,
+            ]),
+          )
+        await assert.rejects(
+          user(guardian, () => db.query('select public.admin_payer_registry()')),
+          /administrativo/,
+        )
+        await assert.rejects(
+          user(admin, () =>
+            db.query(
+              "select public.confirm_admin_payer($1,$2,'production','cus_new_payer','user1@example.test')",
+              [admin, guardian],
+            ),
+          ),
+          /permission denied/,
+        )
+        await assert.rejects(confirm(cashier), /administrativo/)
+        await assert.rejects(confirm(admin, 'different@example.test'), /não confirmada/)
+        await confirm()
+        const result = await user(admin, () =>
+          db.query<{ registry: { profile_id: string; production: boolean }[] }>(
+            'select public.admin_payer_registry() as registry',
+          ),
+        )
+        assert.ok(result.rows[0].registry.find((p) => p.profile_id === guardian)?.production)
+      },
+    )
+    await scenario(
+      'exportação financeira percorre todas as páginas e exclui carteira de teste',
+      async () => {
+        const date = (
+          await db.query<{ day: string }>(
+            "select ((now() at time zone 'America/Sao_Paulo')::date)::text as day",
+          )
+        ).rows[0].day
+        await db.query('update public.wallets set test_topups_enabled=true where student_id=$1', [
+          otherStudent,
+        ])
+        await db.query(
+          "insert into public.orders(student_id,created_by,service_date,channel,status,total_cents,idempotency_key,request_hash) select $1,$2,$3,'pos','delivered',500,gen_random_uuid(),'export' from generate_series(1,501)",
+          [student, cashier, date],
+        )
+        await db.query(
+          "insert into public.orders(student_id,created_by,service_date,channel,status,total_cents,idempotency_key,request_hash) values ($1,$2,$3,'pos','delivered',500,gen_random_uuid(),'test-wallet')",
+          [otherStudent, cashier, date],
+        )
+        const first = (uid = admin) =>
+          user(uid, () =>
+            db.query<{ report: { id: string; created_at: string }[] }>(
+              "select public.admin_finance_export('orders',$1,$1) as report",
+              [date],
+            ),
+          )
+        await assert.rejects(first(guardian), /administrativo/)
+        const batch = (await first()).rows[0].report
+        assert.equal(batch.length, 500)
+        const cursor = batch.at(-1)!
+        const next = (
+          await user(admin, () =>
+            db.query<{ report: { id: string }[] }>(
+              "select public.admin_finance_export('orders',$1,$1,$2,$3) as report",
+              [date, cursor.created_at, cursor.id],
+            ),
+          )
+        ).rows[0].report
+        assert.equal(next.length, 1)
+        assert.equal(new Set([...batch, ...next].map((o) => o.id)).size, 501)
       },
     )
   } finally {

@@ -48,6 +48,16 @@
   },
   "edge_runtime": { "enabled": true, "policy": "per_worker", "inspector_port": 8183 },
   "functions": {
+    "admin-users": {
+      "enabled": true,
+      "verify_jwt": true,
+      "entrypoint": "./functions/admin-users/index.ts",
+    },
+    "pix-topup": {
+      "enabled": true,
+      "verify_jwt": true,
+      "entrypoint": "./functions/pix-topup/index.ts",
+    },
     "asaas-webhook": {
       "enabled": true,
       "verify_jwt": false,

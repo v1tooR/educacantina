@@ -53,6 +53,14 @@ import { ProductionBoard } from '../components/ProductionBoard'
 import { SchoolMark } from '../components/SchoolMark'
 import testCard from './carteirinha-demo.png'
 
+const menuPhotos: Record<string, string> = {
+  bread: '/menu/pao-de-queijo.jpg',
+  juice: '/menu/suco-de-laranja.jpg',
+  sandwich: '/menu/sanduiche.jpg',
+  cake: '/menu/bolo-de-cenoura.jpg',
+  fruit: '/menu/salada-de-frutas.jpg',
+}
+
 type View = 'home' | 'menu' | 'orders' | 'history' | 'controls' | 'pos' | 'kitchen' | 'admin'
 const views = {
   guardian: [
@@ -293,7 +301,11 @@ export function DemoApp() {
             return (
               <article className={`product ${blocked ? 'is-blocked' : ''}`} key={p.id}>
                 <div className={`product-image bg-${p.illustration}`}>
-                  <FoodArt kind={p.illustration} />
+                  {menuPhotos[p.id] ? (
+                    <img className="product-photo" src={menuPhotos[p.id]} alt="" loading="lazy" />
+                  ) : (
+                    <FoodArt kind={p.illustration} />
+                  )}
                 </div>
                 <div className="product-info">
                   <span className="category-label">{p.category}</span>
@@ -343,6 +355,11 @@ export function DemoApp() {
             )
           })}
         </div>
+        <p className="muted">
+          <a href="/menu/creditos.txt" target="_blank" rel="noreferrer">
+            Créditos das fotos ilustrativas
+          </a>
+        </p>
         {!products.length && (
           <div className="empty">
             <Search />

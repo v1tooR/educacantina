@@ -450,9 +450,52 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_cantina: {
+        Args: { p_action: string; p_input?: Json }
+        Returns: Json
+      }
+      admin_payer_registry: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_finance_export: {
+        Args: {
+          p_kind: string
+          p_from: string
+          p_to: string
+          p_cursor_at?: string
+          p_cursor_id?: string
+        }
+        Returns: Json
+      }
+      settle_pix_refund: {
+        Args: { p_topup_id: string; p_reason: string }
+        Returns: Json
+      }
       add_wallet_test_credit: {
         Args: { p_amount_cents: number; p_key: string; p_student_id: string }
         Returns: undefined
+      }
+      begin_pix_topup: {
+        Args: {
+          p_amount_cents: number
+          p_environment: string
+          p_guardian_id: string
+          p_request_key: string
+          p_student_id: string
+        }
+        Returns: Json
+      }
+      is_pix_topup: {
+        Args: { p_environment: string; p_payment_id: string }
+        Returns: boolean
+      }
+      link_pix_topup: {
+        Args: {
+          p_amount_cents: number
+          p_customer_id: string
+          p_environment: string
+          p_payment_id: string
+          p_reference: string
+        }
+        Returns: string
       }
       place_card_order: {
         Args: { p_items: Json; p_key: string; p_token: string }
@@ -486,6 +529,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      reject_pix_topup: {
+        Args: { p_environment: string; p_reference: string }
+        Returns: undefined
+      }
       resolve_student_card: { Args: { p_token: string }; Returns: string }
       set_order_status: {
         Args: { p_order_id: string; p_reason?: string; p_status: string }
@@ -494,7 +541,7 @@ export type Database = {
       set_student_policy: {
         Args: {
           p_blocked_products: string[]
-          p_daily_limit_cents: number
+          p_daily_limit_cents: number | null
           p_student_id: string
         }
         Returns: undefined

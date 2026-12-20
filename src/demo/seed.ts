@@ -52,8 +52,8 @@ export function createDemo(now = new Date()): CantinaState {
       },
       {
         id: 'sandwich',
-        name: 'Sanduíche natural',
-        description: 'Pão macio, frango e cenoura fresquinha.',
+        name: 'Sanduíche de presunto e queijo',
+        description: 'Sanduíche individual.',
         category: 'Salgados',
         priceCents: 900,
         stock: 18,

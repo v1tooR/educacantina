@@ -86,6 +86,10 @@
   color: var(--navy);
 }
 
+.connected-admin-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .connected-family-nav {
   margin-bottom: 14px;
 }
@@ -172,6 +176,25 @@
   margin-top: 16px;
 }
 
+.pix-payment {
+  display: grid;
+  gap: 12px;
+}
+.pix-payment img {
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+.pix-payment textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
 .connected-purchase {
   background: white;
   border: 1px solid var(--line);
@@ -244,6 +267,55 @@
 .connected-product > div:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.connected-product > div:not(.connected-product-price) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.connected-food-image {
+  width: 76px;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 10px;
+  flex: 0 0 auto;
+}
+.wallet-restriction {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.wallet-restriction input {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+}
+.wallet-statement {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wallet-statement li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.wallet-statement li div:last-child {
+  text-align: right;
+}
+.wallet-statement small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (max-width: 390px) {
+  .connected-food-image {
+    width: 58px;
+    height: 64px;
+  }
 }
 .connected-product h3 {
   margin: 2px 0 4px;

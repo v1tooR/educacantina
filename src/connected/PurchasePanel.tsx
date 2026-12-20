@@ -191,6 +191,16 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
           const blocked = restricted.has(p.id)
           return (
             <article className="connected-product" key={p.id}>
+              {p.image_path?.startsWith('/menu/') && (
+                <img
+                  className="connected-food-image"
+                  src={p.image_path}
+                  alt=""
+                  loading="lazy"
+                  width="88"
+                  height="88"
+                />
+              )}
               <div>
                 <span className="muted">{p.category}</span>
                 <h3>{p.name}</h3>
@@ -238,6 +248,13 @@ export function PurchasePanel({ client, data, userId, student, wallet, card, rel
           </p>
         )}
       </div>
+      {products.some((p) => p.image_path) && (
+        <p className="muted">
+          <a href="/menu/creditos.txt" target="_blank" rel="noreferrer">
+            Créditos das fotos ilustrativas
+          </a>
+        </p>
+      )}
       {(outdated || unavailable) && (
         <div className="notice" role="status">
           O cardápio mudou. Ajuste as quantidades antes de confirmar.

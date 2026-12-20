@@ -1,0 +1,228 @@
+.admin-panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  margin-top: 14px;
+}
+.admin-fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 14px;
+}
+.admin-nav,
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.admin-nav .button,
+.admin-actions .button {
+  min-height: 44px;
+  white-space: normal;
+}
+.admin-box {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  background: white;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.admin-box h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.admin-box h3 {
+  font-size: 1rem;
+  margin: 5px 0;
+}
+.admin-box .admin-actions h2 {
+  flex: 1;
+}
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.admin-metrics article {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.admin-metrics strong {
+  color: var(--navy);
+  display: block;
+  font-size: clamp(1.12rem, 4vw, 1.6rem);
+  margin-top: 6px;
+}
+.admin-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  padding: 12px;
+  background: #f4f8fc;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.admin-form > h3,
+.admin-form > .admin-actions {
+  grid-column: 1 / -1;
+}
+.admin-box input:not([type='checkbox']),
+.admin-box select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+}
+.admin-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.admin-check input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+.admin-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.admin-row > div:first-of-type,
+.admin-row > label {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.admin-row .admin-actions {
+  flex: 0 1 auto;
+}
+.admin-row p,
+.admin-row small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.admin-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-top: 6px;
+}
+.admin-list {
+  display: grid;
+}
+.admin-card-output {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: white;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+.card-print-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.admin-student-card {
+  border: 1px solid #c7d6e4;
+  border-radius: 12px;
+  padding: 12px;
+  background: white;
+  text-align: center;
+  break-inside: avoid;
+  color: #163454;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.admin-student-card .school-mark img {
+  width: 42px;
+  height: 42px;
+}
+.admin-student-card h3 {
+  font-size: 15px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.admin-student-card p {
+  font-size: 13px;
+}
+.admin-qr {
+  width: 160px;
+  height: 160px;
+  background: white;
+}
+.admin-qr svg {
+  width: 100%;
+  height: 100%;
+}
+@media (min-width: 700px) {
+  .admin-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .admin-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-box {
+    padding: 20px;
+  }
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 9mm;
+  }
+  body:has(.card-print-sheet) .connected-topbar,
+  body:has(.card-print-sheet) .connected-heading,
+  body:has(.card-print-sheet) .connected-tabs,
+  body:has(.card-print-sheet) .admin-nav,
+  body:has(.card-print-sheet) .admin-fieldset,
+  body:has(.card-print-sheet) .admin-card-output > :not(.card-print-sheet),
+  body:has(.card-print-sheet) .connected-error,
+  body:has(.card-print-sheet) .connected-success {
+    display: none !important;
+  }
+  body:has(.card-print-sheet) .connected-main,
+  body:has(.card-print-sheet) .admin-panel,
+  body:has(.card-print-sheet) .admin-card-output {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    max-width: none;
+  }
+  body:has(.card-print-sheet) .connected-operation {
+    min-height: 0;
+  }
+  .card-print-sheet {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5mm;
+  }
+  .admin-student-card {
+    padding: 8px;
+    box-shadow: none;
+  }
+  .admin-qr {
+    width: 32mm;
+    height: 32mm;
+  }
+}
